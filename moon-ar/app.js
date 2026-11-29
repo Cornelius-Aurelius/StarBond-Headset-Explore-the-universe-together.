@@ -57,65 +57,19 @@ function draw() {
   const ctx = canvas.getContext('2d');
   ctx.scale(density,density);
   points = [];
+  paintSky(ctx,width,height,view);
+  $('record').disabled = !view;
   if (!view) {
-    $('direction').textContent = 'Enter a valid location and UTC date.';
-    $('record').disabled = true;
+    $('direction').textContent = 'Set location for local bearings.';
+    $('skyLabel').textContent = 'Celestial atlas · equatorial coordinates';
     return;
-  }
-  $('record').disabled = false;
-  const red = document.body.classList.contains('red');
-  const cx = width/2, cy = height/2, radius = Math.max(20,Math.min(width,height)*0.40);
-  const background = ctx.createRadialGradient(cx,cy,10,cx,cy,radius*1.35);
-  background.addColorStop(0,red?'#27090b':'#192043');
-  background.addColorStop(1,red?'#100303':'#060915');
-  ctx.fillStyle = background;
-  ctx.fillRect(0,0,width,height);
-  ctx.strokeStyle = red?'#693239':'#414a72';
-  for (const fraction of [1,2/3,1/3]) {
-    ctx.beginPath(); ctx.arc(cx,cy,radius*fraction,0,Math.PI*2); ctx.stroke();
-  }
-  ctx.fillStyle = red?'#ff9a90':'#bdc7ea';
-  ctx.font = '13px system-ui';
-  ctx.textAlign = 'center';
-  ctx.fillText('N',cx,cy-radius-9); ctx.fillText('S',cx,cy+radius+16);
-  ctx.fillText('E',cx+radius+14,cy+4); ctx.fillText('W',cx-radius-14,cy+4);
-  const positions = new Map();
-  for (const item of catalogue) {
-    const position = skyPosition(item,view);
-    if (position.altitude < 0) continue;
-    const r = radius * (90-position.altitude)/90;
-    const az = position.azimuth * degree;
-    const point = {item,x:cx+r*Math.sin(az),y:cy-r*Math.cos(az)};
-    positions.set(item.id,point);
-    points.push(point);
-  }
-  if ($('lines').getAttribute('aria-pressed') === 'true') {
-    ctx.strokeStyle = red?'#a64b49':'#727eba';
-    for (const group of lines) {
-      for (let i=1;i<group.length;i++) {
-        const from = positions.get('HIP '+group[i-1]), to = positions.get('HIP '+group[i]);
-        if (!from || !to) continue;
-        ctx.beginPath();ctx.moveTo(from.x,from.y);ctx.lineTo(to.x,to.y);ctx.stroke();
-      }
-    }
-  }
-  for (const {item,x,y} of points) {
-    const active = selected === item;
-    const size = active ? 4 : Math.max(.65, 2.2-item.mag*.35);
-    ctx.fillStyle = red?'#ff9a90':item.hip?'#e0e8ff':'#ffcf98';
-    ctx.beginPath();ctx.arc(x,y,size,0,Math.PI*2);ctx.fill();
-    if (active) {
-      ctx.strokeStyle = red?'#ff9a90':'#b9a7ff';
-      ctx.strokeRect(x-10,y-10,20,20);
-    }
-    if (active || (item.name && item.mag <= 1.1)) ctx.fillText(nameOf(item),x,y-12);
   }
   const where = skyPosition(selected,view);
   const direction = ['N','NE','E','SE','S','SW','W','NW'][Math.round(where.azimuth/45)%8];
   $('direction').textContent = where.altitude < 0
     ? `Below horizon by ${number(-where.altitude)}° · ${direction} ${number(where.azimuth)}°`
     : `Look ${direction} ${number(where.azimuth)}° · ${number(where.altitude)}° above horizon`;
-  $('skyLabel').textContent = `${live?'Live sky':'Selected sky'} · ${stamp(view.date).replace('T',' ')} UTC · zenith at centre`;
+  $('skyLabel').textContent = `${live?'Live sky':'Simulated sky'} · ${stamp(view.date).replace('T',' ')} UTC · rendered sky`;
 }
 
 function choose(item) {
@@ -190,6 +144,7 @@ function revisit(record,historical) {
   } else $('time').value = '';
   viewFamily(false);
   choose(item);
+  $('centre').click();
 }
 function renderTimeline() {
   const entries = $('entries');
@@ -209,6 +164,12 @@ function renderTimeline() {
     entry.append(heading,details,memory);
     makeButton(entry,'Find object now',() => revisit(record,false));
     makeButton(entry,'Reopen historical sky',() => revisit(record,true));
+    makeButton(entry,'Add my observation',() => {
+      revisit(record,false);
+      if (!frame() || selected.id !== record.object.id) {status('Set your observing location before adding an observation.');return;}
+      $('record').click();
+      if ($('capture').open) snapshot.parentObservationId=record.id;
+    });
     for (const media of record.media) {
       makeButton(entry,'Save '+media.name,() => {
         const bytes = Uint8Array.from(atob(media.base64), character => character.charCodeAt(0));

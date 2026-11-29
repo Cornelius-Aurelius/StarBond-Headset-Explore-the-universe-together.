@@ -32,3 +32,12 @@ nav{flex-wrap:wrap}
 #chromeHelp a{display:inline-block;margin-right:10px;color:#c9baff}
 #chromeHelp p{overflow-wrap:anywhere;margin:6px 0 0}
 .camera-first #cameraMessage{bottom:calc(116px + env(safe-area-inset-bottom))}
+body:has(#skyView:not([hidden])) header{display:none}
+body:has(#skyView:not([hidden])) main{padding:0}
+#skyView:not([hidden]){display:block;position:relative}
+#skyView .sky{height:100dvh;border:0;border-radius:0}
+body:has(#skyView:not([hidden])) #skyMenu{position:fixed;top:10px;left:10px}
+#skyLabel{left:70px;top:22px}
+#skyView aside{position:absolute;bottom:0;right:0;width:min(100%,355px);max-height:36dvh;overflow:auto;background:#0a1022e8}
+#skyView .skyBottom{top:58px;bottom:auto;flex-wrap:wrap;justify-content:flex-start}
+#skyView .object{margin:8px 0;padding:8px}#skyView .object h1{font-size:1.2rem}

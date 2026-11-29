@@ -5,20 +5,20 @@
 <meta name="theme-color" content="#080b16">
 <title>StarBond · Connect Across Time and Space</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="style.css">
-<script defer src="vendor/astronomy.js"></script><script defer src="app.js"></script><script defer src="camera-math.js"></script><script defer src="camera.js"></script>
+<script defer src="vendor/astronomy.js"></script><script defer src="app.js"></script><script defer src="atlas.js"></script><script defer src="camera-math.js"></script><script defer src="camera.js"></script>
 </head>
-<body class="camera-first">
-<header><div class="identity"><span class="symbol" aria-hidden="true">✦</span><div><strong>StarBond</strong><small>Connect Across Time and Space.</small></div></div><button id="night" aria-pressed="false">Red light</button></header>
+<body>
+<header><div class="identity"><span class="symbol" aria-hidden="true">✦</span><div><strong>StarBond</strong><small>Connect Across Time and Space.</small></div></div></header>
 <main>
 <details id="skyMenu"><summary aria-label="Open StarBond menu">☰</summary>
-<nav aria-label="StarBond menu"><button id="cameraTab" aria-pressed="true">Sky Camera</button><button id="live" aria-pressed="false">Sky map &amp; bearings</button><button id="timeline" aria-pressed="false">Family timeline &amp; archives</button><button id="cameraReset" disabled>Reset alignment</button><button id="cameraMap">Moon bearings</button><button id="cameraRetryLocation">Retry device location</button><button id="cameraManualLocation">Enter coordinates</button></nav>
+<nav aria-label="StarBond menu"><button id="night" aria-pressed="false">Red light</button><button id="plannerOpen">Tonight</button><button id="cameraTab" aria-pressed="false">Live camera</button><button id="live" aria-pressed="true">Sky map &amp; bearings</button><button id="timeline" aria-pressed="false">Family timeline &amp; archives</button><button id="cameraReset" disabled>Reset alignment</button><button id="cameraMap">Moon bearings</button><button id="cameraRetryLocation">Retry device location</button><button id="cameraManualLocation">Enter coordinates</button></nav>
 </details>
-<section id="skyView" hidden aria-label="Sky view">
-<div class="sky"><canvas id="sky" aria-hidden="true"></canvas><div id="skyLabel">Sky above your location</div><div class="skyBottom"><button id="lines" aria-pressed="true">Constellation lines</button><button id="full">Full screen</button></div></div>
+<section id="skyView" aria-label="Sky view">
+<div class="sky"><canvas id="sky" tabindex="0" aria-label="Interactive sky. Arrow keys pan, plus and minus zoom."></canvas><div id="skyLabel">Sky above your location</div><div class="skyBottom"><button id="lines" aria-pressed="true">Constellation lines</button><button id="centre">Centre</button><button id="follow">Follow phone</button><button id="full">Full screen</button></div></div>
 <aside>
 <label for="target">Find a celestial object</label><input id="target" list="targets" placeholder="Search Vega, Mars or HIP ID" autocomplete="off"><datalist id="targets"></datalist>
-<div class="object" aria-live="polite"><div class="eyebrow" id="source"></div><h1 id="object">Vega</h1><p id="info"></p><strong id="direction"></strong><p id="ancestral"></p><button class="primary" id="record">Record experience</button></div>
-<details open><summary>Location and sky time</summary>
+<div class="object" aria-live="polite"><div class="eyebrow" id="source"></div><h1 id="object">Vega</h1><p id="info"></p><strong id="direction"></strong><p id="ancestral"></p><button class="primary" id="record">Save this sky</button></div>
+<details><summary>Location and sky time</summary>
 <button id="locate">Use my location</button>
 <div class="location"><label>Latitude <input id="lat" type="number" min="-90" max="90" step="any"></label>
 <label>Longitude <input id="lon" type="number" min="-180" max="180" step="any"></label></div>
@@ -26,7 +26,7 @@
 <button id="now">Return to live time</button>
 <p id="locationNote">Use device location or enter coordinates to see your local sky.</p></details>
 </aside></section>
-<section id="cameraView" aria-label="Moon camera">
+<section id="cameraView" hidden aria-label="Moon camera">
 <div id="cameraStage"><video hidden id="rearVideo" autoplay playsinline muted></video>
 <button id="aimSurface" aria-label="Align marker to Moon at centre of camera" type="button"></button>
 <div id="moonMarker" hidden>◯ <span>Moon</span></div><div id="moonArrow" hidden aria-label="Direction to Moon">↑</div>
@@ -44,7 +44,7 @@
 <label>Longitude <input name="longitude" type="number" min="-180" max="180" step="any" required></label>
 <div class="actions"><button id="cameraLocationCancel" type="button">Cancel</button><button class="primary">Use this location</button></div>
 </form></dialog>
-<dialog id="capture"><form id="form"><h2>Preserve this experience</h2><p id="snapshot"></p>
+<dialog id="planner"><h2>Observing planner</h2><label>Start date (UTC)<input id="planDate" type="date"></label><div id="events"></div><button onclick="this.closest('dialog').close()">Close</button></dialog><dialog id="capture"><form id="form"><h2>Preserve this experience</h2><p id="snapshot"></p>
 <label>Observer name <input name="observer" maxlength="120" required></label>
 <label>Family relationship <input name="relationship" maxlength="120" placeholder="e.g. Grandfather"></label>
 <label>People with you <input name="companions" maxlength="250"></label>

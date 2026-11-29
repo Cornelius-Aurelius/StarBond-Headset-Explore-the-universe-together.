@@ -188,7 +188,8 @@
       if (token !== generation) return;
       deactivate();
       $('chromeHelp').hidden = false;
-      message(error.name === 'OverconstrainedError' ? 'This browser could not select a rear camera. Use Moon map & bearings.' :
+      viewFamily(false);
+      status(error.name === 'OverconstrainedError' ? 'This browser could not select a rear camera. Use Moon map & bearings.' :
         error.name === 'NotReadableError' ? 'Camera could not start. Close other camera apps and try again.' :
         error.name === 'NotFoundError' ? 'No rear camera is available in this browser.' :
         error.name === 'NotAllowedError' ? 'Camera permission was denied. Allow camera access or use Moon map & bearings.' :
