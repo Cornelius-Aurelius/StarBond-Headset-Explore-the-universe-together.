@@ -26,7 +26,30 @@
     if ($('cameraMessage').textContent !== text) $('cameraMessage').textContent = text;
   };
 
+  const checkpoints=['centre','left edge','right edge','top edge','bottom edge','centre after turning away and returning'];
+  let drill=null, report=null;
+  function lensKey() {
+    const t=stream?.getVideoTracks()[0], settings=t?.getSettings()||{};
+    return [settings.deviceId,t?.label,settings.zoom,video.videoWidth,video.videoHeight,stage.clientWidth,stage.clientHeight,screenAngle()].join('/');
+  }
+  function endDrill(reason){
+    if(drill){report.outcome=reason;drill=null;}
+  }
+  $('driftStart').onclick=()=>{
+    $('skyMenu').open=false;
+    if(!currentBasis()||!position||position.geometricAltitude<0||!geometry())return;
+    const settings=stream.getVideoTracks()[0].getSettings();
+    correction=undefined;
+    report={format:'starbond.pointing-test',version:1,build:'manual-drill-1',browser:navigator.userAgent,
+      device:navigator.userAgentData?.mobile?'mobile (model unreported)':'model unreported',
+      lens:stream.getVideoTracks()[0].label || 'unreported',zoom:settings.zoom??null,
+      video:[video.videoWidth,video.videoHeight],viewport:[stage.clientWidth,stage.clientHeight],screenAngle:screenAngle(),
+      nominalLongEdgeFovDegrees:65,outcome:'in progress',samples:[]};
+    drill={key:lensKey()};$('driftExport').disabled=false;
+  };
+  $('driftExport').onclick=()=>{if(report) download(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}),'starbond-pointing.json');$('skyMenu').open=false;};
   function deactivate() {
+    endDrill("camera stopped");$('driftStart').disabled=true;
     generation++;
     lastDrift=undefined;
     if (stream) stream.getTracks().forEach(track => track.stop());
@@ -132,7 +155,9 @@
       position = {...apparent,geometricAltitude:geometric.altitude,date};
     }
     const basis = currentBasis(), view = geometry();
-    const geometryKey=[video.videoWidth,video.videoHeight,stream?.getVideoTracks()[0]?.getSettings().zoom].join('/');
+    const geometryKey=lensKey();
+    if(drill && (!basis || geometryKey!==drill.key))endDrill('tracking or lens geometry changed');
+    $('driftStart').disabled=!basis||!view||!position||position.geometricAltitude<0;
     if (calibrationAngle !== screenAngle() || !basis || geometryKey!==calibrationGeometry) {
       correction=undefined;
       lastDrift=undefined;
@@ -152,7 +177,8 @@
       if (!point.visible) indicator.style.transform = `translate(-50%, -50%) rotate(${point.angle}deg)`;
       indicator.hidden = false;
       const mode = correction ? 'Tap aligned · tracking with phone sensors' : 'Approximate · tap the real Moon to align';
-      message(`${mode}${lastDrift===undefined?'':' · last tap discrepancy '+lastDrift.toFixed(1)+'°'}${point.visible ? '' : ' · Moon off-screen'}`);
+      if(drill) message('Drift test · move the real Moon to '+checkpoints[report.samples.length]+' and tap it.');
+      else message(`${mode}${lastDrift===undefined?'':' · last tap discrepancy '+lastDrift.toFixed(1)+'°'}${point.visible ? '' : ' · Moon off-screen'}`);
     }
     requestAnimationFrame(now => drawCamera(now,token));
   }
@@ -216,11 +242,18 @@
       const predicted=correction(target);
       lastDrift=Math.acos(Math.max(-1,Math.min(1,predicted.reduce((sum,v,i)=>sum+v*tapped[i],0))))/degree;
     }else lastDrift=undefined;
+    if(drill){
+      const sample=report.samples.length;
+      report.samples.push({position:checkpoints[sample],xFraction:(x-view.x)/view.w,yFraction:(y-view.y)/view.h,
+        estimatedAngularErrorDegrees:sample===0?null:lastDrift,elapsedMs:Math.round(clock()-started)});
+      if(sample===checkpoints.length-1)endDrill('completed');
+      if(sample>0)return; // Preserve the centre alignment while measuring drift.
+    }
     correction = math.alignment(target,tapped);
-    calibrationGeometry=[video.videoWidth,video.videoHeight,stream?.getVideoTracks()[0]?.getSettings().zoom].join('/');
+    calibrationGeometry=lensKey();
     calibrationAngle = screenAngle();
   };
-  $('cameraReset').onclick = () => { correction = undefined; $('skyMenu').open = false; };
+  $('cameraReset').onclick = () => { endDrill('reset'); correction = undefined; $('skyMenu').open = false; };
   async function autoStart() {
     try {
       const permission = await navigator.permissions.query({name:'camera'});
