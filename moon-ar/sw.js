@@ -1,4 +1,4 @@
-const version = 'starbond-shell-archive-3';
+const version = 'starbond-shell-family-4';
 const shell = ['./','./index.html','./style.css','./archive.js','./app.js','./atlas.js','./vendor/satellite.js','./data/messier.json','./camera-math.js','./camera.js','./vendor/astronomy.js','./data/stars.json','./data/PROVENANCE.txt','./emblem.png','./manifest.webmanifest'];
 self.addEventListener('install', event => event.waitUntil(caches.open(version).then(cache => cache.addAll(shell))));
 self.addEventListener('activate', event => event.waitUntil(

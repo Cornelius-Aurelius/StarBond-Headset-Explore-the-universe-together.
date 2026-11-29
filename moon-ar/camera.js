@@ -53,6 +53,7 @@
 
   function setLocation(latitude,longitude,altitude,note) {
     replaySite=undefined;
+    locationSource=note.startsWith("Device")?"device location":"user entered";
     observer = new A.Observer(latitude,longitude,altitude);
     position = undefined;
     correction = undefined;
@@ -245,7 +246,7 @@
     return true;
   }
   $('cameraMap').onclick = () => { chooseMoon(); viewFamily(false); };
-  $('cameraRecord').onclick = () => { if (chooseMoon()) $('record').onclick(); };
+  $('cameraRecord').onclick = () => { if (chooseMoon()) { $('record').onclick(); if($('capture').open) snapshot.guidance=correction?'manually aligned':currentBasis()?'approximate phone sensors':'camera without tracking'; } };
   $('cameraRecord').disabled = true;
   window.addEventListener('deviceorientationabsolute',onOrientation);
   window.addEventListener('deviceorientation',onOrientation);
