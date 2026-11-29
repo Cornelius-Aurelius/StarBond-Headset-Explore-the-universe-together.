@@ -104,12 +104,45 @@ function openDatabase() {
     request.onerror = () => reject(request.error);
   });
 }
-function readRecords() {
+function dbRequest(request) {
   return new Promise((resolve,reject) => {
-    const request = database.transaction('observations').objectStore('observations').getAll();
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
+}
+function normaliseRecord(record) {
+  if (!record) return record;
+  return {...record,media:record.media.map(m=>m.blob ? m : {
+    name:m.name,type:m.type,blob:new Blob([Uint8Array.from(atob(m.base64),c=>c.charCodeAt(0))],{type:m.type})
+  })};
+}
+const savedStore = () => database.transaction('observations').objectStore('observations');
+async function getRecord(id) { return normaliseRecord(await dbRequest(savedStore().get(id))); }
+async function readRecords() {
+  const records=[];
+  for(const id of await dbRequest(savedStore().getAllKeys())) {
+    const r=await dbRequest(savedStore().get(id));
+    if(r) records.push({...r,media:r.media.map(({name,type})=>({name,type}))});
+  }
+  return records;
+}
+async function exportRecords() {
+  const records=[];
+  for(const id of await dbRequest(savedStore().getAllKeys())) {
+    const raw=await dbRequest(savedStore().get(id));
+    if(!raw) throw Error('Collection changed. Retry export.');
+    const r=normaliseRecord(raw);
+    if(raw.media.some(m=>!m.blob)){
+      // Migrate legacy media one observation at a time to disk-backed blobs.
+      await new Promise((resolve,reject)=>{
+        const tx=database.transaction('observations','readwrite');
+        tx.objectStore('observations').put(r);
+        tx.oncomplete=resolve; tx.onabort=()=>reject(tx.error);
+      });
+    }
+    records.push(await getRecord(id));
+  }
+  return records;
 }
 function writeRecords(records) {
   return new Promise((resolve,reject) => {
@@ -169,12 +202,12 @@ function renderTimeline() {
       $('record').click();
       if ($('capture').open) snapshot.parentObservationId=record.id;
     });
-    for (const media of record.media) {
-      makeButton(entry,'Save '+media.name,() => {
-        const bytes = Uint8Array.from(atob(media.base64), character => character.charCodeAt(0));
-        download(new Blob([bytes],{type:'application/octet-stream'}),media.name);
+    record.media.forEach((media,index) => {
+      makeButton(entry,'Save '+media.name,async () => {
+        const full=await getRecord(record.id);
+        download(full.media[index].blob,media.name);
       });
-    }
+    });
     entries.append(entry);
   }
 }
@@ -201,7 +234,7 @@ function validRecord(record) {
     (record.distanceLy === null || finite(record.distanceLy,0,1e12)) &&
     Array.isArray(record.media) && record.media.length <= 30 && record.media.every(media =>
       media && shortText(media.name,255) && typeof media.type === 'string' && /^(image|video|audio)\//.test(media.type) &&
-      typeof media.base64 === 'string' && media.base64.length % 4 === 0 && /^[A-Za-z0-9+/]*={0,2}$/.test(media.base64));
+      (media.blob instanceof Blob || typeof media.base64 === 'string' && media.base64.length % 4 === 0 && /^[A-Za-z0-9+/]*={0,2}$/.test(media.base64)));
 }
 $('record').onclick = () => {
   const view = frame();
@@ -225,9 +258,7 @@ $('form').onsubmit = async event => {
   const submit = event.submitter;
   submit.disabled = true;
   try {
-    const observation = {...snapshot,id:crypto.randomUUID(),media:await Promise.all(files.map(async file => ({
-      name:file.name,type:file.type,base64:await base64File(file)
-    })))};
+    const observation = {...snapshot,id:crypto.randomUUID(),media:files.map(file => ({name:file.name,type:file.type,blob:file}))};
     for (const field of ['observer','relationship','companions','memory']) observation[field] = data.get(field).trim();
     if (!validRecord(observation)) throw Error('Check the observer name and attachment filenames.');
     await writeRecords([observation]);
@@ -239,36 +270,42 @@ $('form').onsubmit = async event => {
   } catch (error) { alert(error.message || 'The observation could not be saved.'); }
   finally { submit.disabled = false; }
 };
+const archiveNote = message => { $('archiveNote').textContent=message; };
+function archiveBusy(busy) { for(const id of ['export','import','verify']) $(id).disabled=busy; }
 $('export').onclick = async () => {
+  archiveBusy(true);
   try {
-    const payload = JSON.stringify({format:'starbond.archive',version:1,records:await readRecords()});
-    const archive = {checksum:{algorithm:'SHA-256',hex:await digest(payload)},payload};
-    download(new Blob([JSON.stringify(archive)],{type:'application/json'}),'starbond-archive.json');
-    status('Archive exported. It contains private locations and memories.');
-  } catch { status('Archive export failed.'); }
+    const file=await StarArchive.pack(await exportRecords(),archiveNote);
+    download(file,'starbond-family.sbar');
+    archiveNote('Export initiated. Choose Verify downloaded archive to check the saved file.');
+  } catch(e) { archiveNote(e.message || 'Export failed. Retry after freeing storage.'); }
+  finally { archiveBusy(false); }
 };
-$('import').onclick = () => $('archiveFile').click();
+let verifyOnly=false;
+for(const id of ['import','verify']) $(id).onclick=()=>{verifyOnly=id==='verify';$('archiveFile').click();};
 $('archiveFile').onchange = async event => {
-  const file = event.target.files[0];
-  event.target.value = '';
-  if (!file) return;
+  const file=event.target.files[0], verify=verifyOnly;
+  event.target.value=''; verifyOnly=false;
+  if(!file) return;
+  archiveBusy(true);
   try {
-    if (file.size > 100e6) throw Error('This prototype restores archives up to 100 MB.');
-    const archive = JSON.parse(await file.text());
-    if (typeof archive.payload !== 'string' || archive.checksum?.algorithm !== 'SHA-256' || await digest(archive.payload) !== archive.checksum.hex) throw Error('Archive integrity check failed.');
-    const data = JSON.parse(archive.payload);
-    if (data.format !== 'starbond.archive' || data.version !== 1 || !Array.isArray(data.records) || !data.records.every(validRecord)) throw Error('Unsupported archive contents.');
-    const ids = new Set((await readRecords()).map(record => record.id));
-    const incoming = data.records.filter(record => {
-      if (ids.has(record.id)) return false;
-      ids.add(record.id);
-      return true;
-    });
-    await writeRecords(incoming);
-    memories = await readRecords();
-    renderTimeline();
-    status(`Restored ${incoming.length} records. Existing IDs were skipped.`);
-  } catch (error) { status(error.message || 'Restore failed.'); }
+    let records;
+    if(await file.slice(0,6).text()===StarArchive.magic) {
+      records=await StarArchive.unpack(file,validRecord,archiveNote);
+    } else {
+      if(file.size>100e6) throw Error('Large legacy JSON archive. Use the offline reader on a computer to convert it to .sbar, then retry.');
+      const archive=JSON.parse(await file.text());
+      if(typeof archive.payload!=='string'||archive.checksum?.algorithm!=='SHA-256'||await digest(archive.payload)!==archive.checksum.hex) throw Error('Archive integrity check failed.');
+      const data=JSON.parse(archive.payload);
+      if(data.format!=='starbond.archive'||data.version!==1||!Array.isArray(data.records)||!data.records.every(validRecord)) throw Error('Unsupported archive contents.');
+      records=data.records.map(normaliseRecord);
+    }
+    if(verify){archiveNote('Archive verified: '+records.length+' observations.');return;}
+    const count=await StarArchive.merge(records,{get:getRecord,add:writeRecords,capacity:async()=>navigator.storage?.estimate?.().catch(()=>null)},archiveNote);
+    memories=await readRecords();renderTimeline();
+    archiveNote('Restored '+count+' records. Archive verified.');
+  } catch(e) { archiveNote(e.name==='QuotaExceededError'?'Insufficient storage. Free space and retry the same file.':e.message || 'Restore interrupted. Retry the same file.'); }
+  finally { archiveBusy(false); }
 };
 $('filter').oninput = renderTimeline;
 $('live').onclick = () => viewFamily(false);

@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#080b16">
 <title>StarBond · Connect Across Time and Space</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="style.css">
-<script defer src="vendor/astronomy.js"></script><script defer src="app.js"></script><script defer src="vendor/satellite.js"></script><script defer src="atlas.js"></script><script defer src="camera-math.js"></script><script defer src="camera.js"></script>
+<script defer src="vendor/astronomy.js"></script><script defer src="archive.js"></script><script defer src="app.js"></script><script defer src="vendor/satellite.js"></script><script defer src="atlas.js"></script><script defer src="camera-math.js"></script><script defer src="camera.js"></script>
 </head>
 <body>
 <header><div class="identity"><span class="symbol" aria-hidden="true">✦</span><div><strong>StarBond</strong><small>Connect Across Time and Space.</small></div></div></header>
@@ -34,7 +34,7 @@
 <div class="cameraControls"><button id="cameraStart" class="primary">Enable camera and sensors</button><button id="cameraLocateInline" hidden>Set location</button><button id="cameraRecord" hidden disabled>Record Moon observation</button></div>
 <div id="chromeHelp" hidden><a href="intent://starbond-moon-camera.cozylemon39.chatgpt.site/#Intent;scheme=https;package=com.android.chrome;end">Open in Chrome</a><button id="copyCameraLink" type="button">Copy test link</button><p id="chromeHint">Or copy the link and paste it into Chrome.</p></div><p class="cameraHelp">When you can see the Moon, tap it in the video to align the marker. For keyboard alignment, centre the Moon and activate the camera view. Use the same lens and zoom after aligning.</p>
 </section>
-<section id="familyView" hidden><div class="familyHeading"><div><h1>Family timeline</h1><p>One Sky. Countless Generations. Shared Experiences.</p></div><div><button id="export">Export archive</button><button id="import">Restore archive</button><input id="archiveFile" type="file" accept=".json,application/json" hidden></div></div><label>Search family records <input id="filter" type="search" placeholder="Name, relationship, object or memory"></label><div id="entries"></div></section>
+<section id="familyView" hidden><div class="familyHeading"><div><h1>Family timeline</h1><p>One Sky. Countless Generations. Shared Experiences.</p></div><div><button id="export">Export archive</button><button id="import">Restore archive</button><button id="verify">Verify downloaded archive</button><p id="archiveNote" role="status"></p><input id="archiveFile" type="file" accept=".sbar,.json,application/json,application/octet-stream" hidden></div></div><label>Search family records <input id="filter" type="search" placeholder="Name, relationship, object or memory"></label><div id="entries"></div></section>
 <p id="status" role="status"></p>
 </main>
 <footer><a href="https://corneliusaurelius.com/"><img src="emblem.png" alt="" width="24" height="24">Cornelius<span>Aurelius</span>.com</a><small>Development prototype · local records · <a href="data/PROVENANCE.txt">Sky data credits</a></small></footer>

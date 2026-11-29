@@ -106,10 +106,10 @@ const { readFile } = require('node:fs/promises');
     await restore.getByText('Restored 1 records.').waitFor();
     await restore.locator('#archiveFile').setInputFiles({name:'archive.json',mimeType:'application/json',buffer:archive});
     await restore.getByText('Restored 0 records.').waitFor();
-    const corrupt = JSON.parse(archive.toString());
-    corrupt.payload += ' ';
-    await restore.locator('#archiveFile').setInputFiles({name:'bad.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(corrupt))});
-    await restore.getByText('Archive integrity check failed.').waitFor();
+    const corrupt = Buffer.from(archive);
+    corrupt[corrupt.length-1] ^= 1;
+    await restore.locator('#archiveFile').setInputFiles({name:'bad.sbar',mimeType:'application/octet-stream',buffer:corrupt});
+    await restore.getByText(/Attachment checksum failed/).waitFor();
     assert.deepEqual(errors,[]);
     console.log('PASS: real catalogue, time travel, persistence, title search, safe text, media, export/restore, duplicate handling, tamper rejection, red light, mobile fit, offline reload.');
   } finally { await browser.close(); }
