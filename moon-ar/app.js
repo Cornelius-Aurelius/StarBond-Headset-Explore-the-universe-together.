@@ -406,7 +406,7 @@ $('locate').onclick = () => {
 };
 $('target').onchange = () => {
   const key = $('target').value.trim().toLowerCase();
-  const result = catalogue.find(item => [nameOf(item).toLowerCase(),item.id.toLowerCase(),item.alias?.toLowerCase()].some(value=>value && value.replace(/\s/g,'')===key.replace(/\s/g,'')));
+  const [result]=Planning.search(catalogue,key);
   if (result) { choose(result); status(''); }
   else status('Object unavailable in this prototype catalogue. Try Vega, Mars or a HIP identifier.');
 };

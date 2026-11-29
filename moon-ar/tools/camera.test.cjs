@@ -50,3 +50,16 @@ for (const fixture of require('./horizons.json')) {
     close(horizon.altitude,fixture.alt,.03);
   });
 }
+
+test('Site noon boundaries span UK clock changes and Sydney uses its own date',()=>{
+  const {night}=require('../planning.js');
+  for(const [day,hours] of [['2026-03-28',23],['2026-10-24',25]]){
+    const [a,b]=night(day,'Europe/London');assert.equal((b-a)/3600000,hours);
+  }
+  assert.equal(night('2026-12-01','Australia/Sydney')[0].toISOString(),'2026-12-01T01:00:00.000Z');
+  assert.equal(night('2026-06-21','Arctic/Longyearbyen').length,2);
+});
+test('Andromeda common name, partial query, typo and catalogue aliases',()=>{
+  const {search}=require('../planning.js'),items=require('../data/messier.json');
+  for(const q of ['Andromeda','M31','NGC 224','NGC0224','Andromeda Galaxi']) assert.equal(search(items,q)[0].id,'M 31');
+});
