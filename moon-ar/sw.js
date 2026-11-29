@@ -1,4 +1,4 @@
-const version = 'starbond-shell-zoom-7';
+const version = 'starbond-shell-explore-8';
 const shell = ['./','./index.html','./style.css','./planning.js','./archive.js','./zoom.js','./app.js','./atlas.js','./vendor/satellite.js','./data/messier.json','./camera-math.js','./camera.js','./vendor/astronomy.js','./data/stars.json','./data/PROVENANCE.txt','./emblem.png','./manifest.webmanifest'];
 self.addEventListener('install', event => event.waitUntil(caches.open(version).then(cache => cache.addAll(shell))));
 self.addEventListener('activate', event => event.waitUntil(

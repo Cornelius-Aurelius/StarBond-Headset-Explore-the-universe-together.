@@ -29,7 +29,7 @@ function paintSky(ctx,w,h,view){
     ctx.fillStyle='#0a151d';ctx.fillRect(0,ground,w,Math.max(0,h-ground));
     ctx.fillStyle='#b7d3d6';ctx.fillText('True horizon',12,ground-6);
   }
-  const indexed=new Map();
+  const indexed=new Map(),labels=[];
   for(const {item,angles} of skyCache.stars){
     if(view && angles[1]<0)continue;
     const p=project(...angles);
@@ -38,8 +38,16 @@ function paintSky(ctx,w,h,view){
     ctx.fillStyle=red?'#e49488':item.hip?'#e3ecff':'#ffdbab';
     ctx.beginPath();ctx.arc(p.x,p.y,clamp(2-item.mag*.28,.7,3.5),0,2*Math.PI);ctx.fill();
     if(item===selected || (item.name && item.mag<1)){
-      ctx.font='13px system-ui';ctx.fillText(nameOf(item),p.x+7,p.y-6);
+      labels.push({item,x:p.x+7,y:p.y-6});
     }
+  }
+  ctx.font='13px system-ui';ctx.fillStyle=red?'#e49488':'#e3ecff';
+  const occupied=[];
+  for(const l of labels.sort((a,b)=>Number(b.item===selected)-Number(a.item===selected)||a.item.mag-b.item.mag)){
+    const span=ctx.measureText(nameOf(l.item)).width;
+    l.x=clamp(l.x,2,Math.max(2,w-span-2));l.y=clamp(l.y,14,h-2);
+    if(occupied.some(o=>Math.abs(o.y-l.y)<17 && l.x<o.end+4 && l.x+span+4>o.x))continue;
+    ctx.fillText(nameOf(l.item),l.x,l.y);occupied.push({x:l.x,y:l.y,end:l.x+span});
   }
   if($('lines').getAttribute('aria-pressed')==='true'){
     ctx.strokeStyle='#7798bc88';
@@ -59,7 +67,8 @@ function paintSky(ctx,w,h,view){
       for(let x=-9;x<=9;x+=6){ctx.moveTo(x,7);ctx.lineTo(x,20);}
       ctx.stroke();ctx.restore();}
   }
-  $('closeup').hidden=selected.body!=='Jupiter';
+  $('closeup').hidden=!['Jupiter','Moon'].includes(selected.body);
+  $('closeup').textContent=selected.body==='Moon'?'Explore lunar phase':'Explore Jupiter’s moons';
   if(!$('guidance').hidden){
     const offset=((angles[0]-heading+540)%360+360)%360-180;
     const vertical=angles[1]-elevation;
@@ -205,7 +214,24 @@ function nextRise(item,v){
 }
 $('art').onclick=()=>{$('art').setAttribute('aria-pressed',$('art').getAttribute('aria-pressed')!=='true');draw();};
 $('closeup').onclick=()=>{
-  const date=skyTime(),moons=A.JupiterMoons(date);
+  const date=skyTime();
+  if(selected.body==='Moon'){
+    const light=A.Illumination('Moon',date),angle=A.MoonPhase(date);
+    $('systemTitle').textContent='Moon · phase illustration';
+    $('systemNote').textContent='North-up schematic at the selected time. Apparent rotation in your sky depends on your location.';
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=160;
+    canvas.setAttribute('role','img');canvas.setAttribute('aria-label','Lunar phase illumination diagram');
+    const ctx=canvas.getContext('2d'),img=ctx.createImageData(160,160);
+    for(let y=0;y<160;y++)for(let x=0;x<160;x++){
+      const dx=(x-79.5)/76,dy=(y-79.5)/76,z=1-dx*dx-dy*dy;if(z<0)continue;
+      const lit=dx*Math.sin(angle*degree)-Math.sqrt(z)*Math.cos(angle*degree)>0;
+      const colour=lit?212:42,at=4*(160*y+x);img.data.set([colour,colour,colour,255],at);
+    }
+    ctx.putImageData(img,0,0);const note=document.createElement('p');note.textContent=(light.phase_fraction*100).toFixed(1)+'% illuminated · '+(angle<180?'waxing':'waning');
+    $('moonSystem').replaceChildren(canvas,note);$('systemDialog').showModal();return;
+  }
+  $('systemTitle').textContent='Jupiter and its moons';$('systemNote').textContent='East–west projection at the selected time. Each row is centred on Jupiter.';
+  const moons=A.JupiterMoons(date);
   const earth=A.GeoVector(A.Body.Jupiter,date,true);
   const ra=Math.atan2(earth.y,earth.x);
   const scale=149597870.7/71492;
@@ -220,15 +246,23 @@ $('closeup').onclick=()=>{
   });$('systemDialog').showModal();
 };
 
-$('surveyView').onclick=()=>{
-  const image=$('surveyImage'),name=nameOf(selected);
-  const query=new URLSearchParams({hips:'CDS/P/DSS2/color',width:'512',height:'512',ra:selected.ra*15,dec:selected.dec,fov:'1',projection:'TAN',format:'jpg'});
-  $('surveyTitle').textContent=name+' · survey image';
-  $('surveyLoading').textContent='Loading one-degree sky survey…';
-  image.hidden=true;
-  image.onload=()=>{image.hidden=false;$('surveyLoading').textContent='';};
-  image.onerror=()=>{$('surveyLoading').textContent='Image unavailable. Open the external atlas or try again online.';};
+let surveyFrame;
+function renderSurvey(){
+  const {ra,dec,fov}=surveyFrame;
+  const query=new URLSearchParams({hips:'CDS/P/DSS2/color',width:'512',height:'512',ra,dec,fov,projection:'TAN',format:'jpg'});
+  const image=$('surveyImage');image.hidden=true;
+  $('surveyLoading').textContent='Loading survey image…';
+  image.onload=()=>{image.hidden=false;$('surveyLoading').textContent='J2000 RA '+ra.toFixed(2)+'°, Dec '+dec.toFixed(2)+'° · field '+fov+'°';};
+  image.onerror=()=>{$('surveyLoading').textContent='Survey unavailable. Close to continue with the rendered sky.';};
+  image.alt='DSS2 photographic survey at the displayed coordinates';
   image.src='https://alasky.cds.unistra.fr/hips-image-services/hips2fits?'+query;
-  image.alt='DSS2 survey centred on '+name;
-  $('surveyDialog').showModal();
-};
+}
+function centreSurvey(){surveyFrame={ra:selected.ra*15,dec:selected.dec,fov:1};renderSurvey();}
+$('surveyView').onclick=()=>{$('surveyTitle').textContent=nameOf(selected)+' · survey';centreSurvey();$('surveyDialog').showModal();};
+$('surveyHome').onclick=centreSurvey;
+for(const [id,dx,dy,factor] of [['East',1,0,1],['West',-1,0,1],['North',0,1,1],['South',0,-1,1],['In',0,0,.5],['Out',0,0,2]]){
+  $('survey'+id).onclick=()=>{
+    const f=surveyFrame;f.ra=(360+f.ra+dx*f.fov*.5/Math.max(.1,Math.cos(f.dec*degree)))%360;
+    f.dec=clamp(f.dec+dy*f.fov*.5,-90,90);f.fov=clamp(f.fov*factor,.125,8);renderSurvey();
+  };
+}
