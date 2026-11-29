@@ -232,7 +232,7 @@
     return true;
   }
   $('cameraMap').onclick = () => { chooseMoon(); viewFamily(false); };
-  $('cameraRecord').onclick = () => { if (chooseMoon()) $('record').click(); };
+  $('cameraRecord').onclick = () => { if (chooseMoon()) $('record').onclick(); };
   $('cameraRecord').disabled = true;
   window.addEventListener('deviceorientationabsolute',onOrientation);
   window.addEventListener('deviceorientation',onOrientation);
