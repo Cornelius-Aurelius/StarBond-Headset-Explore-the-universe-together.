@@ -20,6 +20,7 @@
     video.srcObject = null;
     marker.hidden = arrow.hidden = true;
     $('cameraStart').disabled = false;
+    $('cameraStart').hidden = false;
     $('cameraReset').disabled = true;
     $('cameraRecord').disabled = true;
     message('Enable the rear camera to begin.');
@@ -83,6 +84,7 @@
 
   $('cameraStart').onclick = async () => {
     const token = ++generation;
+    if ($('cameraStart').disabled) return;
     $('cameraStart').disabled = true;
     message('Requesting camera and location access.');
     try {
@@ -117,6 +119,7 @@
       await Promise.all([camera,fix]);
       if (token !== generation) return;
       started = clock();
+      $('cameraStart').hidden = true;
       requestAnimationFrame(now => drawCamera(now,token));
     } catch (error) {
       if (token !== generation) return;
@@ -137,12 +140,21 @@
     correction = math.alignment(math.direction(position.azimuth,position.altitude),math.ray(basis,x,y,view));
     calibrationAngle = screenAngle();
   };
-  $('cameraReset').onclick = () => { correction = undefined; };
+  $('cameraReset').onclick = () => { correction = undefined; $('skyMenu').open = false; };
+  async function autoStart() {
+    try {
+      const permissions = await Promise.all(['camera','geolocation'].map(name => navigator.permissions.query({name})));
+      if (permissions.every(permission => permission.state === 'granted') && !$('cameraView').hidden && !document.hidden && typeof window.DeviceOrientationEvent?.requestPermission !== 'function') $('cameraStart').click();
+    } catch { /* The explicit start control remains available. */ }
+  }
   $('cameraTab').onclick = () => {
+    $('skyMenu').open = false;
+    document.body.classList.add('camera-first');
     $('skyView').hidden = $('familyView').hidden = true;
     $('cameraView').hidden = false;
     for (const id of ['live','timeline']) $(id).setAttribute('aria-pressed',false);
     $('cameraTab').setAttribute('aria-pressed',true);
+    autoStart();
   };
   function chooseMoon() {
     const moon = itemFor('NAIF 301');
@@ -161,5 +173,7 @@
   window.addEventListener('pagehide',deactivate);
   document.addEventListener('visibilitychange',() => {
     if (document.hidden && session) deactivate();
+    if (!document.hidden) autoStart();
   });
+  autoStart();
 }

@@ -13,3 +13,17 @@ nav{flex-wrap:wrap}
 #moonArrow{font-size:40px;font-weight:700}
 #cameraMessage{position:absolute;pointer-events:none;bottom:9px;left:10px;right:10px;margin:0;padding:9px 12px;background:#080b16dc;border-radius:9px;color:#fff;font-size:.9rem}
 .cameraControls{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.cameraHelp{font-size:.88rem}
+#skyMenu{position:relative;z-index:4;margin-bottom:10px;width:max-content}
+#skyMenu summary{display:grid;place-items:center;list-style:none;width:46px;height:46px;border:1px solid #68738e;border-radius:14px;background:#10182bdc;color:#fff;font-size:1.25rem}
+#skyMenu summary::-webkit-details-marker{display:none}
+#skyMenu nav{position:absolute;top:52px;left:0;display:grid;width:min(275px,85vw);padding:8px;background:#10182bf2;border:1px solid var(--line);border-radius:14px}
+#skyMenu nav button{text-align:left}
+.camera-first header,.camera-first footer,.camera-first .cameraHelp{display:none}
+.camera-first main{padding:0;max-width:none}
+.camera-first #skyMenu{position:fixed;top:max(12px,env(safe-area-inset-top));left:12px}
+.camera-first #cameraView{max-width:none}
+.camera-first #cameraStage{height:100dvh;min-height:0;border:0;border-radius:0}
+.camera-first #cameraMessage{bottom:calc(74px + env(safe-area-inset-bottom));left:12px;right:12px}
+.camera-first .cameraControls{position:fixed;z-index:2;bottom:calc(12px + env(safe-area-inset-bottom));left:12px;right:12px;justify-content:center}
+.camera-first #status{position:fixed;top:0;right:12px;max-width:70%;pointer-events:none;background:#080b16dd}
+.camera-first #status:empty{display:none}

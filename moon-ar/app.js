@@ -132,6 +132,8 @@ function choose(item) {
 }
 function viewFamily(show) {
   $('cameraView').hidden = true;
+  $('skyMenu').open = false;
+  document.body.classList.remove('camera-first');
   $('cameraTab').setAttribute('aria-pressed',false);
   document.dispatchEvent(new Event('starbond:closecamera'));
   $('familyView').hidden = !show;

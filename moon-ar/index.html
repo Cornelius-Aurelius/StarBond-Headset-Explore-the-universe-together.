@@ -7,11 +7,13 @@
 <link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="style.css">
 <script defer src="vendor/astronomy.js"></script><script defer src="app.js"></script><script defer src="camera-math.js"></script><script defer src="camera.js"></script>
 </head>
-<body>
+<body class="camera-first">
 <header><div class="identity"><span class="symbol" aria-hidden="true">✦</span><div><strong>StarBond</strong><small>Connect Across Time and Space.</small></div></div><button id="night" aria-pressed="false">Red light</button></header>
 <main>
-<nav aria-label="Views"><button id="live" aria-pressed="true">✦ Live sky</button><button id="cameraTab" aria-pressed="false">Sky Camera</button><button id="timeline" aria-pressed="false">◴ Family timeline</button></nav>
-<section id="skyView" aria-label="Sky view">
+<details id="skyMenu"><summary aria-label="Open StarBond menu">☰</summary>
+<nav aria-label="StarBond menu"><button id="cameraTab" aria-pressed="true">Sky Camera</button><button id="live" aria-pressed="false">Sky map &amp; bearings</button><button id="timeline" aria-pressed="false">Family timeline &amp; archives</button><button id="cameraReset" disabled>Reset alignment</button><button id="cameraMap">Moon bearings</button></nav>
+</details>
+<section id="skyView" hidden aria-label="Sky view">
 <div class="sky"><canvas id="sky" aria-hidden="true"></canvas><div id="skyLabel">Sky above your location</div><div class="skyBottom"><button id="lines" aria-pressed="true">Constellation lines</button><button id="full">Full screen</button></div></div>
 <aside>
 <label for="target">Find a celestial object</label><input id="target" list="targets" placeholder="Search Vega, Mars or HIP ID" autocomplete="off"><datalist id="targets"></datalist>
@@ -24,12 +26,12 @@
 <button id="now">Return to live time</button>
 <p id="locationNote">Starting location is London. Change it to see your local sky.</p></details>
 </aside></section>
-<section id="cameraView" hidden aria-label="Moon camera">
+<section id="cameraView" aria-label="Moon camera">
 <div id="cameraStage"><video id="rearVideo" autoplay playsinline muted></video>
 <button id="aimSurface" aria-label="Align marker to Moon at centre of camera" type="button"></button>
 <div id="moonMarker" hidden>◯ <span>Moon</span></div><div id="moonArrow" hidden aria-label="Direction to Moon">↑</div>
 <p id="cameraMessage" role="status">Enable the rear camera to begin.</p></div>
-<div class="cameraControls"><button id="cameraStart" class="primary">Enable camera and sensors</button><button id="cameraReset" disabled>Reset alignment</button><button id="cameraRecord">Record Moon observation</button><button id="cameraMap">Moon map &amp; bearings</button></div>
+<div class="cameraControls"><button id="cameraStart" class="primary">Enable camera and sensors</button><button id="cameraRecord">Record Moon observation</button></div>
 <p class="cameraHelp">When you can see the Moon, tap it in the video to align the marker. For keyboard alignment, centre the Moon and activate the camera view. Use the same lens and zoom after aligning.</p>
 </section>
 <section id="familyView" hidden><div class="familyHeading"><div><h1>Family timeline</h1><p>One Sky. Countless Generations. Shared Experiences.</p></div><div><button id="export">Export archive</button><button id="import">Restore archive</button><input id="archiveFile" type="file" accept=".json,application/json" hidden></div></div><label>Search family records <input id="filter" type="search" placeholder="Name, relationship, object or memory"></label><div id="entries"></div></section>
