@@ -1,0 +1,8 @@
+HYG Database v4.1, David Nash / Astronexus, CC BY-SA 4.0.
+Source https://github.com/astronexus/HYG-Database/blob/main/hyg/CURRENT/hygdata_v41.csv
+Licence https://creativecommons.org/licenses/by-sa/4.0/
+Changes: HIP-identified rows through magnitude 5, selected fields, rounded distances converted from parsecs to light-years, and compact JSON. The derived stars.json is CC BY-SA 4.0. See HYG-LICENSE and tools/build_catalogue.py.
+Field order: HIP, proper name, J2000 RA hours, declination degrees, RA* and declination proper motion mas/year, magnitude, distance in light-years (or null), constellation abbreviation, spectrum, radial velocity km/s (upstream zero may mean unavailable).
+Astronomy Engine 2.1.19, Don Cross, MIT. The browser build retains its upstream licence header.
+Constellation line sets are StarBond's illustrative connections between selected catalogue stars. The lines do not represent official IAU boundaries.
+HYG input SHA-256: d9f69fd86bbf90a4e4d52b4c5c53eacfa6dfc0bfdef85bfd94f095e0bebe4ebd

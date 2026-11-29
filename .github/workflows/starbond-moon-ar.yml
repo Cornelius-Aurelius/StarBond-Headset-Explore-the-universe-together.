@@ -1,0 +1,30 @@
+name: StarBond Moon AR checks
+on:
+  push:
+    branches: [starbond-moon-ar]
+  pull_request:
+    paths: ['moon-ar/**', '.github/workflows/starbond-moon-ar.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: moon-ar
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: node --test tools/camera.test.cjs
+      - name: Test recording, archives, and Sky Camera
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/starbond-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          for attempt in {1..20}; do curl -fsS http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
+          node tools/smoke.cjs
+          node tools/camera-browser.cjs
