@@ -16,7 +16,7 @@
       $('chromeHint').textContent = browserLink;
     }
   };
-  let stream, sensor, correction, position, observer;
+  let stream, sensor, correction, position, observer, lastDrift, calibrationGeometry;
   let locationError = "", locationRequest = 0;
   let motionDenied = false;
   let started = 0, generation = 0, session, calibrationAngle;
@@ -28,6 +28,7 @@
 
   function deactivate() {
     generation++;
+    lastDrift=undefined;
     if (stream) stream.getTracks().forEach(track => track.stop());
     stream = sensor = correction = position = observer = session = undefined;
     locationError = "";
@@ -51,6 +52,7 @@
   }
 
   function setLocation(latitude,longitude,altitude,note) {
+    replaySite=undefined;
     observer = new A.Observer(latitude,longitude,altitude);
     position = undefined;
     correction = undefined;
@@ -129,7 +131,11 @@
       position = {...apparent,geometricAltitude:geometric.altitude,date};
     }
     const basis = currentBasis(), view = geometry();
-    if (calibrationAngle !== screenAngle() || !basis) correction = undefined;
+    const geometryKey=[video.videoWidth,video.videoHeight,stream?.getVideoTracks()[0]?.getSettings().zoom].join('/');
+    if (calibrationAngle !== screenAngle() || !basis || geometryKey!==calibrationGeometry) {
+      correction=undefined;
+      lastDrift=undefined;
+    }
     $('cameraReset').disabled = !correction;
     if (!observer) message(locationError ? locationError + ' Camera is on. Set location to enable Moon guidance.' : 'Camera is on. Waiting for device location…');
     else if (position.geometricAltitude < 0) message(`Moon centre below the geometric horizon by ${Math.abs(position.geometricAltitude).toFixed(1)}°.`);
@@ -145,7 +151,7 @@
       if (!point.visible) indicator.style.transform = `translate(-50%, -50%) rotate(${point.angle}deg)`;
       indicator.hidden = false;
       const mode = correction ? 'Tap aligned · tracking with phone sensors' : 'Approximate · tap the real Moon to align';
-      message(`${mode}${point.visible ? '' : ' · Moon off-screen'}`);
+      message(`${mode}${lastDrift===undefined?'':' · last tap discrepancy '+lastDrift.toFixed(1)+'°'}${point.visible ? '' : ' · Moon off-screen'}`);
     }
     requestAnimationFrame(now => drawCamera(now,token));
   }
@@ -204,7 +210,13 @@
     const x = event.detail ? event.clientX-rect.left-stage.clientLeft : view.cx;
     const y = event.detail ? event.clientY-rect.top-stage.clientTop : view.cy;
     if (x < view.x || y < view.y || x > view.x+view.w || y > view.y+view.h) return;
-    correction = math.alignment(math.direction(position.azimuth,position.altitude),math.ray(basis,x,y,view));
+    const target=math.direction(position.azimuth,position.altitude), tapped=math.ray(basis,x,y,view);
+    if(correction){
+      const predicted=correction(target);
+      lastDrift=Math.acos(Math.max(-1,Math.min(1,predicted.reduce((sum,v,i)=>sum+v*tapped[i],0))))/degree;
+    }else lastDrift=undefined;
+    correction = math.alignment(target,tapped);
+    calibrationGeometry=[video.videoWidth,video.videoHeight,stream?.getVideoTracks()[0]?.getSettings().zoom].join('/');
     calibrationAngle = screenAngle();
   };
   $('cameraReset').onclick = () => { correction = undefined; $('skyMenu').open = false; };
@@ -226,6 +238,7 @@
   function chooseMoon() {
     const moon = itemFor('NAIF 301');
     if (!moon) return false;
+    replaySite=undefined;
     live = true;
     $('time').value = '';
     choose(moon);

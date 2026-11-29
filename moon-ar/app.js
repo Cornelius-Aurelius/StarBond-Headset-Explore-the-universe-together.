@@ -6,7 +6,7 @@ const planetNames = ['Moon','Mercury','Venus','Mars','Jupiter','Saturn','Uranus'
 const lines = [[91262,91971,92420,93194,92791,91971],[102098,100453,95947],[102098,97165],[97649,97278],[97649,98036]];
 const number = value => Math.round(value * 10) / 10;
 let catalogue = [], selected, points = [], memories = [], snapshot, live = true;
-let database, historicalTime;
+let database, historicalTime, replaySite;
 const status = message => { $('status').textContent = message; };
 const nameOf = item => item.name || item.id;
 const itemFor = id => catalogue.find(item => item.id === id);
@@ -14,8 +14,8 @@ const stamp = date => date.toISOString().slice(0,16);
 const skyTime = () => live ? new Date() : historicalTime || new Date($('time').value + ':00Z');
 const frame = () => {
   const date = skyTime();
-  const latitude = $('lat').valueAsNumber;
-  const longitude = $('lon').valueAsNumber;
+  const latitude = replaySite?.latitude ?? $('lat').valueAsNumber;
+  const longitude = replaySite?.longitude ?? $('lon').valueAsNumber;
   if (!Number.isFinite(+date) || date.getUTCFullYear() < 1700 || date.getUTCFullYear() > 2600 ||
       !Number.isFinite(latitude) || Math.abs(latitude) > 90 ||
       !Number.isFinite(longitude) || Math.abs(longitude) > 180) return null;
@@ -24,7 +24,7 @@ const frame = () => {
 
 function skyPosition(item, view) {
   let ra, dec, distanceLy = item.distanceLy;
-  if (item.hip) {
+  if (item.hip || item.deep) {
     const alpha = item.ra * 15 * degree, delta = item.dec * degree;
     const years = (+view.date - Date.UTC(2000,0,1,12)) / (365.25 * 86400000);
     const a = item.pmra * degree / 3600000 * years;
@@ -76,8 +76,8 @@ function choose(item) {
   selected = item;
   $('target').value = nameOf(item);
   $('object').textContent = nameOf(item);
-  $('source').textContent = item.hip ? `${item.id} · HYG 4.1` : `Solar system · ${item.id}`;
-  $('info').textContent = item.hip
+  $('source').textContent = item.deep ? item.id+' · OpenNGC' : item.hip ? `${item.id} · HYG 4.1` : `Solar system · ${item.id}`;
+  $('info').textContent = item.deep ? item.alias+' · '+item.con : item.hip
     ? [item.con, item.spectrum, `Magnitude ${item.mag}`, item.distanceLy && `≈ ${item.distanceLy} light-years`].filter(Boolean).join(' · ')
     : 'Topocentric position from Astronomy Engine';
   const count = memories.filter(record => record.object.id === item.id).length;
@@ -137,11 +137,10 @@ function revisit(record,historical) {
   if (!item) { status('This catalogue does not contain the saved object. Its identifier is still in your archive.'); return; }
   live = !historical;
   if (historical) {
-    $('lat').value = record.latitude;
-    $('lon').value = record.longitude;
+    replaySite = {latitude:record.latitude,longitude:record.longitude};
     historicalTime = new Date(record.observedAt);
     $('time').value = stamp(historicalTime);
-  } else $('time').value = '';
+  } else { replaySite = undefined; $('time').value = ''; }
   viewFamily(false);
   choose(item);
   $('centre').click();
@@ -209,7 +208,7 @@ $('record').onclick = () => {
   if (!selected || !view || !database) { status('Local record storage is unavailable.'); return; }
   const position = skyPosition(selected,view);
   snapshot = {
-    object:{id:selected.id,name:nameOf(selected),catalogue:selected.hip?'HYG 4.1 / Hipparcos':'Astronomy Engine 2.1.19'},observedAt:view.date.toISOString(),
+    object:{id:selected.id,name:nameOf(selected),catalogue:selected.deep?'OpenNGC / Messier':selected.hip?'HYG 4.1 / Hipparcos':'Astronomy Engine 2.1.19'},observedAt:view.date.toISOString(),
     latitude:view.latitude,longitude:view.longitude,altitude:position.altitude,azimuth:position.azimuth,distanceLy:position.distanceLy
   };
   $('snapshot').textContent = `${snapshot.object.name} · ${snapshot.observedAt}${live?'':' · selected sky time'}`;
@@ -282,12 +281,13 @@ $('full').onclick = async () => {
     if (document.fullscreenElement) await document.exitFullscreen(); else await $('sky').parentElement.requestFullscreen();
   } catch { status('Full screen is unavailable in this browser.'); }
 };
-for (const id of ['lat','lon']) $(id).oninput = draw;
+for (const id of ['lat','lon']) $(id).oninput = () => {replaySite=undefined;draw();};
 $('time').onchange = () => {historicalTime = undefined; live = !$('time').value; draw();};
-$('now').onclick = () => {live = true; $('time').value = ''; draw();};
+$('now').onclick = () => {replaySite=undefined;live = true; $('time').value = ''; draw();};
 $('locate').onclick = () => {
   if (!navigator.geolocation) { status('Location services are unavailable. Enter coordinates manually.'); return; }
   navigator.geolocation.getCurrentPosition(({coords}) => {
+    replaySite=undefined;
     $('lat').value = coords.latitude; $('lon').value = coords.longitude;
     $('locationNote').textContent = 'Device location is used for the current view.';
     draw();
@@ -295,7 +295,7 @@ $('locate').onclick = () => {
 };
 $('target').onchange = () => {
   const key = $('target').value.trim().toLowerCase();
-  const result = catalogue.find(item => [nameOf(item).toLowerCase(),item.id.toLowerCase()].includes(key));
+  const result = catalogue.find(item => [nameOf(item).toLowerCase(),item.id.toLowerCase(),item.alias?.toLowerCase()].some(value=>value && value.replace(/\s/g,'')===key.replace(/\s/g,'')));
   if (result) { choose(result); status(''); }
   else status('Object unavailable in this prototype catalogue. Try Vega, Mars or a HIP identifier.');
 };
@@ -317,6 +317,7 @@ async function start() {
   catalogue = (await response.json()).map(([hip,name,ra,dec,pmra,pmdec,mag,distanceLy,con,spectrum,rv]) => ({
     hip,id:'HIP '+hip,name,ra,dec,pmra,pmdec,mag,distanceLy,con,spectrum,rv
   }));
+  catalogue.push(...await (await fetch('data/messier.json')).json());
   planetNames.forEach((name,index) => catalogue.push({name,body:A.Body[name],id:'NAIF '+[301,199,299,499,599,699,799,899][index],mag:0}));
   for (const item of catalogue.filter(item => item.name)) {
     const option = document.createElement('option'); option.value = item.name; $('targets').append(option);

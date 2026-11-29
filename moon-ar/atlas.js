@@ -4,7 +4,7 @@ let skyCache={};
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 function coordinates(item,view){
   if(view){const p=skyPosition(item,view);return [p.azimuth,p.altitude];}
-  if(item.hip)return [item.ra*15,item.dec];
+  if(item.hip || item.deep)return [item.ra*15,item.dec];
   const eq=A.EquatorFromVector(A.GeoVector(item.body,skyTime(),true));
   return [eq.ra*15,eq.dec];
 }
@@ -47,6 +47,25 @@ function paintSky(ctx,w,h,view){
       if(a&&b){ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();}
     }
   }
+  const angles=coordinates(selected,view);
+  $('survey').hidden=!selected.deep;
+  $('surveyView').hidden=!selected.deep;
+  if(selected.deep)$('survey').href='https://aladin.cds.unistra.fr/AladinLite/?target='+encodeURIComponent(selected.ra*15+' '+selected.dec);
+  if($('art').getAttribute('aria-pressed')==='true'){
+    const lyre=indexed.get(91262);
+    if(lyre){ctx.save();ctx.globalAlpha=.5;ctx.strokeStyle='#d7b3fe';ctx.translate(lyre.x,lyre.y);
+      ctx.beginPath();ctx.moveTo(-15,4);ctx.bezierCurveTo(-23,32,23,32,15,4);ctx.moveTo(-15,7);ctx.lineTo(15,7);
+      for(let x=-9;x<=9;x+=6){ctx.moveTo(x,7);ctx.lineTo(x,20);}
+      ctx.stroke();ctx.restore();}
+  }
+  $('closeup').hidden=selected.body!=='Jupiter';
+  if(!$('guidance').hidden){
+    const offset=((angles[0]-heading+540)%360+360)%360-180;
+    const vertical=angles[1]-elevation;
+    const separation=Math.acos(clamp(Math.sin(angles[1]*degree)*Math.sin(tilt)+Math.cos(angles[1]*degree)*Math.cos(tilt)*Math.cos(offset*degree),-1,1))/degree;
+    $('guidance').textContent=(following?'Approximate pointing · ':'Map guide · ')+nameOf(selected)+' · '+number(separation)+'° from centre · '+(offset>=0?'→':'←')+' '+(vertical>=0?'↑':'↓')+(view && angles[1]<0?' · '+nextRise(selected,view):'');
+  }
+
 }
 const skyCanvas=$('sky'), fingers=new Map();
 function manual(){following=false;$('follow').textContent='Follow phone';}
@@ -90,16 +109,104 @@ function updateHeading(e){
 window.addEventListener('deviceorientationabsolute',updateHeading);
 window.addEventListener('deviceorientation',updateHeading);
 setInterval(()=>{if(following && performance.now()-lastSensor>3500){manual();status('Orientation unavailable. Drag to explore.');}},1000);
+$('guide').onclick=()=>{
+  $('guidance').hidden=!$('guidance').hidden;
+  $('guide').setAttribute('aria-pressed',!$('guidance').hidden);
+  draw();
+};
+const localDate=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+const formatTime=d=>d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
 function planner(){
-  const v=frame(),date=new Date($('planDate').value+'T00:00:00Z');
-  if(!v||!Number.isFinite(+date)){$('events').textContent='Set location and date to calculate events.';return;}
-  const fmt=t=>t?new Date(t.date).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'—';
-  const rows=['Sun',...planetNames].map(body=>{
-    const rise=A.SearchRiseSet(body,v.observer,1,date,1),set=A.SearchRiseSet(body,v.observer,-1,date,1);
-    const peak=A.SearchHourAngle(body,v.observer,0,date);
-    return body+' · rises '+fmt(rise)+' · sets '+fmt(set)+' · transits '+fmt(peak.time);
-  });
-  $('events').innerText='Next events from 00:00 UTC, shown in device time.\n\n'+rows.join('\n');
+  const v=frame(),start=new Date($('planDate').value+'T12:00:00');
+  const out=$('events');out.replaceChildren();$('passes').textContent='';
+  if(!v || !Number.isFinite(+start)){out.textContent='Set location and date to calculate events.';return;}
+  const end=new Date(start);end.setDate(end.getDate()+1);
+  const text=(tag,value)=>{const el=document.createElement(tag);el.textContent=value;out.append(el);return el;};
+  text('p',localDate(start)+' → '+localDate(end)+' · '+Intl.DateTimeFormat().resolvedOptions().timeZone+' · observer '+number(v.latitude)+'°, '+number(v.longitude)+'°');
+  const fmt=t=>t && t.date<end?formatTime(t.date):'—';
+  const event=(body,direction)=>A.SearchRiseSet(body,v.observer,direction,start,(end-start)/86400000);
+  const twilight=d=>A.SearchAltitude('Sun',v.observer,d,start,(end-start)/86400000,-18);
+  text('p','Sunset '+fmt(event('Sun',-1))+' · astronomical dusk '+fmt(twilight(-1))+' · dawn '+fmt(twilight(1))+' · sunrise '+fmt(event('Sun',1)));
+  text('p','Noon to noon · violet = above horizon after astronomical dusk; blue = above horizon in brighter sky. Weather and obstructions excluded.');
+  const altitude=(body,date)=>{const eq=A.Equator(body,date,v.observer,true,true);return A.Horizon(date,v.observer,eq.ra,eq.dec).altitude;};
+  const times=Array.from({length:48},(_,i)=>new Date(+start+(i+.5)*(end-start)/48));
+  const dark=times.map(t=>altitude('Sun',t)<-18);
+  for(const body of planetNames){
+    text('strong',body);
+    const bar=text('div','');bar.className='visibilityBar';
+    times.forEach((t,i)=>{const block=document.createElement('i');block.style.background=altitude(body,t)<0?'#161b2d':dark[i]?'#bea8ff':'#627fa8';bar.append(block);});
+    text('small','Rise '+fmt(event(body,1))+' · highest '+fmt(A.SearchHourAngle(body,v.observer,0,start).time)+' · set '+fmt(event(body,-1)));
+  }
 }
-$('plannerOpen').onclick=()=>{$('skyMenu').open=false;$('planDate').value=skyTime().toISOString().slice(0,10);planner();$('planner').showModal();};
+$('plannerOpen').onclick=()=>{ $('skyMenu').open=false;const d=new Date(skyTime());if(d.getHours()<12)d.setDate(d.getDate()-1);$('planDate').value=localDate(d);planner();$('planner').showModal();};
 $('planDate').onchange=planner;
+$('passBtn').onclick=async()=>{
+  const v=frame(),out=$('passes');if(!v){out.textContent='Enter your observing coordinates first.';return;}
+  out.textContent='Loading ISS orbital elements…';
+  try{
+    const response=await fetch('https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=TLE',{signal:AbortSignal.timeout(10000)});
+    if(!response.ok)throw Error();
+    const rows=(await response.text()).trim().split(/\r?\n/);
+    const orbit=satellite.twoline2satrec(rows.find(l=>l.startsWith('1 25544')),rows.find(l=>l.startsWith('2 25544')));
+    const epoch=(orbit.jdsatepoch-2440587.5)*86400000;
+    const start=new Date($('planDate').value+'T12:00:00');
+    if(!Number.isFinite(epoch)||Math.abs(+start-epoch)>6*86400000){out.textContent='Current elements are outside the seven-day prediction window for this night.';return;}
+    const site={latitude:v.latitude*degree,longitude:v.longitude*degree,height:0},passes=[];
+    let active;
+    for(let n=0;n<=1440;n++){
+      const date=new Date(+start+n*60000),state=satellite.propagate(orbit,date);
+      if(!state.position)throw Error();
+      const look=satellite.ecfToLookAngles(site,satellite.eciToEcf(state.position,satellite.gstime(date)));
+      const alt=look.elevation/degree;
+      if(alt>0){if(!active)active={start:date,peak:alt};active.peak=Math.max(active.peak,alt);active.end=date;}
+      else if(active){passes.push(active);active=null;}
+    }
+    if(active)passes.push(active);
+    out.textContent='ISS · CelesTrak epoch '+new Date(epoch).toISOString().slice(0,16)+' UTC. Geometric passes, one-minute samples; illumination unverified. '+passes.map(p=>formatTime(p.start)+'–'+formatTime(p.end)+' ('+Math.round(p.peak)+'°)').join(' · ');
+  }catch{out.textContent='ISS orbital data unavailable. Try again online.';}
+};
+
+let riseCache={};
+function nextRise(item,v){
+  const key=[item.id,v.latitude,v.longitude,Math.floor(+v.date/60000)].join('/');
+  if(riseCache.key===key)return riseCache.label;
+  let rise;
+  if(item.body)rise=A.SearchRiseSet(item.body,v.observer,1,v.date,2)?.date;
+  else {
+    for(let step=1;step<=96;step++){
+      const date=new Date(+v.date+step*900000);
+      if(skyPosition(item,{...v,date,rotation:A.Rotation_EQJ_EQD(date)}).altitude>=0){rise=date;break;}
+    }
+  }
+  const label=rise?'below horizon · next above horizon by '+rise.toLocaleString():'below horizon · no rise in search window';
+  riseCache={key,label};return label;
+}
+$('art').onclick=()=>{$('art').setAttribute('aria-pressed',$('art').getAttribute('aria-pressed')!=='true');draw();};
+$('closeup').onclick=()=>{
+  const date=skyTime(),moons=A.JupiterMoons(date);
+  const earth=A.GeoVector(A.Body.Jupiter,date,true);
+  const ra=Math.atan2(earth.y,earth.x);
+  const scale=149597870.7/71492;
+  const names=['io','europa','ganymede','callisto'];
+  $('moonSystem').replaceChildren();
+  names.forEach(name=>{
+    const p=moons[name],offset=(-Math.sin(ra)*p.x+Math.cos(ra)*p.y)*scale;
+    const row=document.createElement('div');
+    row.textContent=name[0].toUpperCase()+name.slice(1)+' · '+Math.abs(offset).toFixed(1)+' Jupiter radii '+(offset<0?'west':'east');
+    const track=document.createElement('div');track.className='moonTrack';
+    const spot=document.createElement('b');spot.textContent='●';spot.style.left=clamp(50+offset*1.7,2,98)+'%';track.append(spot);row.append(track);$('moonSystem').append(row);
+  });$('systemDialog').showModal();
+};
+
+$('surveyView').onclick=()=>{
+  const image=$('surveyImage'),name=nameOf(selected);
+  const query=new URLSearchParams({hips:'CDS/P/DSS2/color',width:'512',height:'512',ra:selected.ra*15,dec:selected.dec,fov:'1',projection:'TAN',format:'jpg'});
+  $('surveyTitle').textContent=name+' · survey image';
+  $('surveyLoading').textContent='Loading one-degree sky survey…';
+  image.hidden=true;
+  image.onload=()=>{image.hidden=false;$('surveyLoading').textContent='';};
+  image.onerror=()=>{$('surveyLoading').textContent='Image unavailable. Open the external atlas or try again online.';};
+  image.src='https://alasky.cds.unistra.fr/hips-image-services/hips2fits?'+query;
+  image.alt='DSS2 survey centred on '+name;
+  $('surveyDialog').showModal();
+};

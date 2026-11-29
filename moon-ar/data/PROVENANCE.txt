@@ -6,3 +6,7 @@ Field order: HIP, proper name, J2000 RA hours, declination degrees, RA* and decl
 Astronomy Engine 2.1.19, Don Cross, MIT. The browser build retains its upstream licence header.
 Constellation line sets are StarBond's illustrative connections between selected catalogue stars. The lines do not represent official IAU boundaries.
 HYG input SHA-256: d9f69fd86bbf90a4e4d52b4c5c53eacfa6dfc0bfdef85bfd94f095e0bebe4ebd
+Messier subset adapted from OpenNGC by Mattia Verga and contributors, CC BY-SA 4.0, https://github.com/mattiaverga/OpenNGC. Converted J2000 coordinates to decimal form, selected Messier entries, first common name and catalogue alias. Size markers use a display fallback when visual magnitude is absent. Derived messier.json is CC BY-SA 4.0.
+ISS predictions use satellite.js 5.0.0 (MIT, vendor/SATELLITE-LICENSE) and on-demand CelesTrak GP elements, NORAD 25544.
+OpenNGC upstream CSV SHA-256 (build input):
+54abea0b57b0a103831bfc7a8e3a99a23acfbf4bb581fcf3d8af539cbb826c84

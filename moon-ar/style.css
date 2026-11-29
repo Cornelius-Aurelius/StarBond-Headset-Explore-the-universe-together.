@@ -41,3 +41,6 @@ body:has(#skyView:not([hidden])) #skyMenu{position:fixed;top:10px;left:10px}
 #skyView aside{position:absolute;bottom:0;right:0;width:min(100%,355px);max-height:36dvh;overflow:auto;background:#0a1022e8}
 #skyView .skyBottom{top:58px;bottom:auto;flex-wrap:wrap;justify-content:flex-start}
 #skyView .object{margin:8px 0;padding:8px}#skyView .object h1{font-size:1.2rem}
+#guidance{position:absolute;top:120px;left:12px;right:12px;background:#151c33e6;padding:8px;border-radius:10px}
+.visibilityBar{display:flex;height:10px;border-radius:4px;overflow:hidden;margin:5px 0}.visibilityBar i{flex:1}#events small{display:block;margin-bottom:12px}
+.moonTrack{height:26px;position:relative;margin:5px 0 10px;background:linear-gradient(90deg,transparent 49.6%,#a98060 50%,transparent 50.4%);border-bottom:1px solid var(--line)}.moonTrack b{position:absolute;transform:translateX(-50%);color:var(--accent)}
