@@ -361,7 +361,7 @@ async function start() {
     const option = document.createElement('option'); option.value = item.name; $('targets').append(option);
   }
   choose(itemFor('HIP 91262'));
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => status('Offline caching is unavailable.'));
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(error => console.info('Offline caching unavailable:',error.message));
   database = await openDatabase();
   memories = await readRecords();
   choose(selected);

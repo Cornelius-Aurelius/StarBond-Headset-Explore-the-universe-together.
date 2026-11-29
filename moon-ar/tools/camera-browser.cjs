@@ -57,6 +57,30 @@ const assert = require('node:assert/strict');
     await page.locator('#skyMenu summary').click();
     await page.locator('#cameraMap').click();
     assert.equal(await page.locator('#object').textContent(),'Moon');
+    for (const [code,reason] of [[1,'Location permission denied'],[3,'Location request timed out']]) {
+      const denied = await browser.newContext({viewport:{width:360,height:640},permissions:['camera']});
+      const phone = await denied.newPage();
+      await phone.addInitScript(({code}) => {
+        const camera = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+        navigator.mediaDevices.getUserMedia = () => camera({video:true});
+        navigator.geolocation.getCurrentPosition = (_success, failure) => setTimeout(() => failure({code}),1800);
+      },{code});
+      await phone.goto('http://127.0.0.1:8765/');
+      const video = phone.locator('#rearVideo');
+      await video.waitFor();
+      assert.equal(await video.evaluate(el => el.srcObject.getVideoTracks()[0].readyState),'live');
+      await phone.locator('#cameraMessage').filter({hasText:reason}).waitFor();
+      assert.equal(await video.evaluate(el => !el.paused && el.srcObject.getVideoTracks()[0].readyState === 'live'),true);
+      assert.equal(await phone.locator('#cameraRecord').isVisible(),false);
+      await phone.locator('#cameraLocateInline').click();
+      await phone.locator('[name=latitude]').fill('51.5074');
+      await phone.locator('[name=longitude]').fill('-0.1278');
+      await phone.getByRole('button',{name:'Use this location'}).click();
+      assert.equal(await video.isVisible(),true);
+      assert.equal(await phone.locator('#lat').inputValue(),'51.5074');
+      await denied.close();
+    }
+    console.log('PASS: video plays while GPS is pending and stays live after denial or timeout; manual coordinates work in-camera.');
     console.log('PASS: camera lifecycle, sensor fallback, off-screen arrow, tap alignment, motion, reset, Moon recording, timeline and below-horizon state (mock video and orientation).');
   } finally { await browser.close(); }
 })().catch(error => {console.error(error);process.exitCode=1;});

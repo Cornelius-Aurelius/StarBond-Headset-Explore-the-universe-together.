@@ -27,3 +27,8 @@ nav{flex-wrap:wrap}
 .camera-first .cameraControls{position:fixed;z-index:2;bottom:calc(12px + env(safe-area-inset-bottom));left:12px;right:12px;justify-content:center}
 .camera-first #status{position:fixed;top:0;right:12px;max-width:70%;pointer-events:none;background:#080b16dd}
 .camera-first #status:empty{display:none}
+#rearVideo[hidden]{display:none}
+#chromeHelp{position:fixed;z-index:3;left:12px;right:12px;top:72px;max-width:420px;padding:12px;border-radius:12px;background:#10182bf2}
+#chromeHelp a{display:inline-block;margin-right:10px;color:#c9baff}
+#chromeHelp p{overflow-wrap:anywhere;margin:6px 0 0}
+.camera-first #cameraMessage{bottom:calc(116px + env(safe-area-inset-bottom))}

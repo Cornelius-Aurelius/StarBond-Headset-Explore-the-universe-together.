@@ -1,4 +1,4 @@
-const version = 'starbond-shell-moon-2';
+const version = 'starbond-shell-moon-5';
 const shell = ['./','./index.html','./style.css','./app.js','./camera-math.js','./camera.js','./vendor/astronomy.js','./data/stars.json','./data/PROVENANCE.txt','./emblem.png','./manifest.webmanifest'];
 self.addEventListener('install', event => event.waitUntil(caches.open(version).then(cache => cache.addAll(shell))));
 self.addEventListener('activate', event => event.waitUntil(

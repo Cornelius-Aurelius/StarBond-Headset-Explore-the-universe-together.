@@ -11,3 +11,16 @@ The first version applies a manual angular offset and tracks the orientation del
 Use Node 22, run `npm ci`, then `npx playwright install chromium`. Run `node --test tools/camera.test.cjs`. Serve this folder on localhost port 8765 and run `node tools/smoke.cjs` and `node tools/camera-browser.cjs`. The latter tests against synthetic camera video and orientation events.
 
 JPL Horizons fixture source: https://ssd.jpl.nasa.gov/horizons/manual.html. Four fixture rows use Moon 301, observer table quantity 4, airless apparent geometry and Earth topocentric observer coordinates at height 0 km. The largest discrepancy was 0.00228° in azimuth and 0.00114° in elevation. These checks measure the astronomical calculations only.
+
+## Android camera recovery milestone
+
+Open the private preview in Chrome itself. On first visit, tap **Enable camera and sensors**. Camera playback can start before location returns. If location is denied or times out, **Set location** opens a coordinate form without stopping the video. Map location starts blank. The experiment requires both a location and fresh absolute orientation for Moon guidance.
+
+| Device class | What was checked | What still needs checking |
+| --- | --- | --- |
+| Android | Chromium with a simulated video stream, location denial and timeout, manual coordinates, and synthetic absolute orientation | OUKITEL C3 camera, Chrome handoff, install and real outdoor alignment |
+| iPhone and iPad | Capability fallback is implemented | Physical Safari, Home Screen installation and motion permission |
+| Chromebook, Windows and Mac | Chromium automation for sky map, archive restore and offline reload | Physical devices, keyboard and screen-reader evaluation |
+| Glasses and headsets | Shared browser astronomy and archive code | Hardware integration and testing |
+
+Test the phone in Chrome with location blocked to confirm moving video remains visible. Enter your coordinates, tap the visible Moon to align, pan it towards an edge, and return it to centre. Record whether the overlay stays with the Moon. The four Horizons checks bound the sampled astronomical discrepancy below 0.003° and do not measure overlay error.

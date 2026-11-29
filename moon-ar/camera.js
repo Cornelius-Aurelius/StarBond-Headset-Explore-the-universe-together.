@@ -5,7 +5,20 @@
   const stage = $('cameraStage');
   const marker = $('moonMarker');
   const arrow = $('moonArrow');
+  const embedded = window.top !== window.self || (/Android/.test(navigator.userAgent) && /; wv\)/.test(navigator.userAgent));
+  const browserLink = 'https://starbond-moon-camera.cozylemon39.chatgpt.site/';
+  $('chromeHelp').hidden = !embedded;
+  $('copyCameraLink').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(browserLink);
+      $('chromeHint').textContent = 'Link copied. Paste it into Chrome.';
+    } catch {
+      $('chromeHint').textContent = browserLink;
+    }
+  };
   let stream, sensor, correction, position, observer;
+  let locationError = "", locationRequest = 0;
+  let motionDenied = false;
   let started = 0, generation = 0, session, calibrationAngle;
   const clock = () => performance.now();
   const screenAngle = () => screen.orientation?.angle ?? window.orientation ?? 0;
@@ -17,12 +30,16 @@
     generation++;
     if (stream) stream.getTracks().forEach(track => track.stop());
     stream = sensor = correction = position = observer = session = undefined;
+    locationError = "";
+    video.hidden = true;
     video.srcObject = null;
     marker.hidden = arrow.hidden = true;
     $('cameraStart').disabled = false;
     $('cameraStart').hidden = false;
     $('cameraReset').disabled = true;
     $('cameraRecord').disabled = true;
+    $('cameraRecord').hidden = true;
+    $('cameraLocateInline').hidden = true;
     message('Enable the rear camera to begin.');
   }
 
@@ -32,6 +49,57 @@
       navigator.geolocation.getCurrentPosition(({coords}) => resolve(coords),reject,{timeout:12000,maximumAge:30000});
     });
   }
+
+  function setLocation(latitude,longitude,altitude,note) {
+    observer = new A.Observer(latitude,longitude,altitude);
+    position = undefined;
+    correction = undefined;
+    $('lat').value = latitude;
+    $('lon').value = longitude;
+    $('locationNote').textContent = note;
+    $('cameraRecord').disabled = false;
+    $('cameraRecord').hidden = false;
+    $('cameraLocateInline').hidden = true;
+  }
+  async function requestLocation(token) {
+    const request = ++locationRequest;
+    locationError = "";
+    try {
+      const coords = await location();
+      if (token === generation && request === locationRequest && !observer) {
+        setLocation(coords.latitude,coords.longitude,0,'Device location is used for the current view.');
+      }
+    } catch (error) {
+      if (token !== generation || request !== locationRequest || observer) return;
+      locationError = ({1:'Location permission denied.',2:'Device location unavailable.',3:'Location request timed out.'})[error.code] || 'Device location unavailable.';
+      $('cameraLocateInline').hidden = false;
+    }
+  }
+  $('cameraRetryLocation').onclick = () => {
+    $('skyMenu').open = false;
+    if (!session) { $('cameraStart').click(); return; }
+    observer = undefined;
+    position = undefined;
+    correction = undefined;
+    $('cameraRecord').disabled = true;
+    requestLocation(generation);
+  };
+  const locationForm = $('cameraLocationForm');
+  const locationDialog = $('cameraLocationDialog');
+  function openCoordinates() {
+    $('skyMenu').open = false;
+    locationForm.elements.latitude.value = $('lat').value;
+    locationForm.elements.longitude.value = $('lon').value;
+    locationDialog.showModal();
+  }
+  $('cameraManualLocation').onclick = openCoordinates;
+  $('cameraLocateInline').onclick = openCoordinates;
+  $('cameraLocationCancel').onclick = () => locationDialog.close();
+  locationForm.onsubmit = event => {
+    event.preventDefault();
+    setLocation(locationForm.elements.latitude.valueAsNumber,locationForm.elements.longitude.valueAsNumber,0,'Manual observing coordinates.');
+    locationDialog.close();
+  };
 
   function onOrientation(event) {
     if ($('cameraView').hidden || !session || !(event.absolute || event.type === 'deviceorientationabsolute')) return;
@@ -63,11 +131,11 @@
     const basis = currentBasis(), view = geometry();
     if (calibrationAngle !== screenAngle() || !basis) correction = undefined;
     $('cameraReset').disabled = !correction;
-    if (!observer) message('Waiting for location permission. Use the Moon map if location is unavailable.');
+    if (!observer) message(locationError ? locationError + ' Camera is on. Set location to enable Moon guidance.' : 'Camera is on. Waiting for device location…');
     else if (position.geometricAltitude < 0) message(`Moon centre below the geometric horizon by ${Math.abs(position.geometricAltitude).toFixed(1)}°.`);
     else if (!view) message('Waiting for the rear camera.');
     else if (!basis) {
-      message(now-started < 3500 ? 'Waiting for the phone’s orientation sensors.' : 'Absolute orientation is unavailable. Try moving the phone or use Moon map & bearings.');
+      message(motionDenied ? 'Motion permission denied. Use Moon bearings from the menu.' : now-started < 3500 ? 'Waiting for the phone’s orientation sensors.' : 'Absolute orientation is unavailable. Try moving the phone or use Moon map & bearings.');
     } else {
       const target = math.direction(position.azimuth,position.altitude);
       const point = math.project(basis,correction ? correction(target) : target,view);
@@ -83,17 +151,18 @@
   }
 
   $('cameraStart').onclick = async () => {
-    const token = ++generation;
     if ($('cameraStart').disabled) return;
+    const token = ++generation;
+    motionDenied = false;
     $('cameraStart').disabled = true;
     message('Requesting camera and location access.');
     try {
       if (!navigator.mediaDevices?.getUserMedia) throw Error('Camera access requires a supported browser and HTTPS.');
       if (typeof window.DeviceOrientationEvent?.requestPermission === 'function') {
-        const permission = await DeviceOrientationEvent.requestPermission().catch(() => 'denied');
-        if (permission !== 'granted') message('Orientation permission declined. The Moon map is available.');
+        DeviceOrientationEvent.requestPermission().then(permission => {
+          if (token === generation) motionDenied = permission !== 'granted';
+        }).catch(() => { if (token === generation) motionDenied = true; });
       }
-      if (token !== generation) return;
       session = token;
       const camera = navigator.mediaDevices.getUserMedia({audio:false,video:{
         facingMode:{exact:'environment'},width:{ideal:1280},height:{ideal:720}
@@ -106,17 +175,11 @@
           message('Rear camera stopped. Enable it again or use Moon map & bearings.');
         });
         video.srcObject = media;
-        return video.play();
+        return video.play().then(() => { if (token === generation) video.hidden = false; },
+          () => { throw Error('Camera connected, but video playback failed. Try enabling it again in Chrome.'); });
       });
-      const fix = location().then(coords => {
-        if (token !== generation) return;
-        observer = new A.Observer(coords.latitude,coords.longitude,coords.altitude ?? 0);
-        $('lat').value = coords.latitude;
-        $('lon').value = coords.longitude;
-        $('locationNote').textContent = 'Device location is used for the current view.';
-        $('cameraRecord').disabled = false;
-      }).catch(() => { throw Error('Location unavailable. Allow location and try again, or use Moon map & bearings.'); });
-      await Promise.all([camera,fix]);
+      if (!observer) requestLocation(token);
+      await camera;
       if (token !== generation) return;
       started = clock();
       $('cameraStart').hidden = true;
@@ -124,7 +187,10 @@
     } catch (error) {
       if (token !== generation) return;
       deactivate();
+      $('chromeHelp').hidden = false;
       message(error.name === 'OverconstrainedError' ? 'This browser could not select a rear camera. Use Moon map & bearings.' :
+        error.name === 'NotReadableError' ? 'Camera could not start. Close other camera apps and try again.' :
+        error.name === 'NotFoundError' ? 'No rear camera is available in this browser.' :
         error.name === 'NotAllowedError' ? 'Camera permission was denied. Allow camera access or use Moon map & bearings.' :
         error.message || 'Sky Camera is unavailable. Use Moon map & bearings.');
     }
@@ -143,8 +209,8 @@
   $('cameraReset').onclick = () => { correction = undefined; $('skyMenu').open = false; };
   async function autoStart() {
     try {
-      const permissions = await Promise.all(['camera','geolocation'].map(name => navigator.permissions.query({name})));
-      if (permissions.every(permission => permission.state === 'granted') && !$('cameraView').hidden && !document.hidden && typeof window.DeviceOrientationEvent?.requestPermission !== 'function') $('cameraStart').click();
+      const permission = await navigator.permissions.query({name:'camera'});
+      if (permission.state === 'granted' && !$('cameraView').hidden && !document.hidden && typeof window.DeviceOrientationEvent?.requestPermission !== 'function') $('cameraStart').click();
     } catch { /* The explicit start control remains available. */ }
   }
   $('cameraTab').onclick = () => {

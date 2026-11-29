@@ -11,7 +11,7 @@
 <header><div class="identity"><span class="symbol" aria-hidden="true">✦</span><div><strong>StarBond</strong><small>Connect Across Time and Space.</small></div></div><button id="night" aria-pressed="false">Red light</button></header>
 <main>
 <details id="skyMenu"><summary aria-label="Open StarBond menu">☰</summary>
-<nav aria-label="StarBond menu"><button id="cameraTab" aria-pressed="true">Sky Camera</button><button id="live" aria-pressed="false">Sky map &amp; bearings</button><button id="timeline" aria-pressed="false">Family timeline &amp; archives</button><button id="cameraReset" disabled>Reset alignment</button><button id="cameraMap">Moon bearings</button></nav>
+<nav aria-label="StarBond menu"><button id="cameraTab" aria-pressed="true">Sky Camera</button><button id="live" aria-pressed="false">Sky map &amp; bearings</button><button id="timeline" aria-pressed="false">Family timeline &amp; archives</button><button id="cameraReset" disabled>Reset alignment</button><button id="cameraMap">Moon bearings</button><button id="cameraRetryLocation">Retry device location</button><button id="cameraManualLocation">Enter coordinates</button></nav>
 </details>
 <section id="skyView" hidden aria-label="Sky view">
 <div class="sky"><canvas id="sky" aria-hidden="true"></canvas><div id="skyLabel">Sky above your location</div><div class="skyBottom"><button id="lines" aria-pressed="true">Constellation lines</button><button id="full">Full screen</button></div></div>
@@ -20,24 +20,30 @@
 <div class="object" aria-live="polite"><div class="eyebrow" id="source"></div><h1 id="object">Vega</h1><p id="info"></p><strong id="direction"></strong><p id="ancestral"></p><button class="primary" id="record">Record experience</button></div>
 <details open><summary>Location and sky time</summary>
 <button id="locate">Use my location</button>
-<div class="location"><label>Latitude <input id="lat" type="number" min="-90" max="90" step="any" value="51.5074"></label>
-<label>Longitude <input id="lon" type="number" min="-180" max="180" step="any" value="-0.1278"></label></div>
+<div class="location"><label>Latitude <input id="lat" type="number" min="-90" max="90" step="any"></label>
+<label>Longitude <input id="lon" type="number" min="-180" max="180" step="any"></label></div>
 <label>Sky date and time (UTC) <input id="time" type="datetime-local" min="1700-01-01T00:00" max="2600-12-31T23:59"></label>
 <button id="now">Return to live time</button>
-<p id="locationNote">Starting location is London. Change it to see your local sky.</p></details>
+<p id="locationNote">Use device location or enter coordinates to see your local sky.</p></details>
 </aside></section>
 <section id="cameraView" aria-label="Moon camera">
-<div id="cameraStage"><video id="rearVideo" autoplay playsinline muted></video>
+<div id="cameraStage"><video hidden id="rearVideo" autoplay playsinline muted></video>
 <button id="aimSurface" aria-label="Align marker to Moon at centre of camera" type="button"></button>
 <div id="moonMarker" hidden>◯ <span>Moon</span></div><div id="moonArrow" hidden aria-label="Direction to Moon">↑</div>
 <p id="cameraMessage" role="status">Enable the rear camera to begin.</p></div>
-<div class="cameraControls"><button id="cameraStart" class="primary">Enable camera and sensors</button><button id="cameraRecord">Record Moon observation</button></div>
-<p class="cameraHelp">When you can see the Moon, tap it in the video to align the marker. For keyboard alignment, centre the Moon and activate the camera view. Use the same lens and zoom after aligning.</p>
+<div class="cameraControls"><button id="cameraStart" class="primary">Enable camera and sensors</button><button id="cameraLocateInline" hidden>Set location</button><button id="cameraRecord" hidden disabled>Record Moon observation</button></div>
+<div id="chromeHelp" hidden><a href="intent://starbond-moon-camera.cozylemon39.chatgpt.site/#Intent;scheme=https;package=com.android.chrome;end">Open in Chrome</a><button id="copyCameraLink" type="button">Copy test link</button><p id="chromeHint">Or copy the link and paste it into Chrome.</p></div><p class="cameraHelp">When you can see the Moon, tap it in the video to align the marker. For keyboard alignment, centre the Moon and activate the camera view. Use the same lens and zoom after aligning.</p>
 </section>
 <section id="familyView" hidden><div class="familyHeading"><div><h1>Family timeline</h1><p>One Sky. Countless Generations. Shared Experiences.</p></div><div><button id="export">Export archive</button><button id="import">Restore archive</button><input id="archiveFile" type="file" accept=".json,application/json" hidden></div></div><label>Search family records <input id="filter" type="search" placeholder="Name, relationship, object or memory"></label><div id="entries"></div></section>
 <p id="status" role="status"></p>
 </main>
 <footer><a href="https://corneliusaurelius.com/"><img src="emblem.png" alt="" width="24" height="24">Cornelius<span>Aurelius</span>.com</a><small>Development prototype · local records · <a href="data/PROVENANCE.txt">Sky data credits</a></small></footer>
+<dialog id="cameraLocationDialog"><form id="cameraLocationForm">
+<h2>Set observing location</h2>
+<label>Latitude <input name="latitude" type="number" min="-90" max="90" step="any" required></label>
+<label>Longitude <input name="longitude" type="number" min="-180" max="180" step="any" required></label>
+<div class="actions"><button id="cameraLocationCancel" type="button">Cancel</button><button class="primary">Use this location</button></div>
+</form></dialog>
 <dialog id="capture"><form id="form"><h2>Preserve this experience</h2><p id="snapshot"></p>
 <label>Observer name <input name="observer" maxlength="120" required></label>
 <label>Family relationship <input name="relationship" maxlength="120" placeholder="e.g. Grandfather"></label>
