@@ -9,8 +9,9 @@ function coordinates(item,view){
   return [eq.ra*15,eq.dec];
 }
 function paintSky(ctx,w,h,view){
+  updateZoom(view);
   const key=[Math.floor(+skyTime()/15000),view?.latitude,view?.longitude].join('/');
-  if(skyCache.key!==key)skyCache={key,stars:catalogue.map(item=>({item,angles:coordinates(item,view)}))};
+  if(skyCache.key!==key)skyCache={key,stars:[...catalogue,...zoomStars.values()].map(item=>({item,angles:coordinates(item,view)}))};
   const bg=ctx.createLinearGradient(0,0,0,h);
   const red=document.body.classList.contains('red');
   bg.addColorStop(0,red?'#100303':'#040918');bg.addColorStop(1,red?'#401919':'#263855');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);

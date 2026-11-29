@@ -1,5 +1,5 @@
-const version = 'starbond-shell-planner-6';
-const shell = ['./','./index.html','./style.css','./planning.js','./archive.js','./app.js','./atlas.js','./vendor/satellite.js','./data/messier.json','./camera-math.js','./camera.js','./vendor/astronomy.js','./data/stars.json','./data/PROVENANCE.txt','./emblem.png','./manifest.webmanifest'];
+const version = 'starbond-shell-zoom-7';
+const shell = ['./','./index.html','./style.css','./planning.js','./archive.js','./zoom.js','./app.js','./atlas.js','./vendor/satellite.js','./data/messier.json','./camera-math.js','./camera.js','./vendor/astronomy.js','./data/stars.json','./data/PROVENANCE.txt','./emblem.png','./manifest.webmanifest'];
 self.addEventListener('install', event => event.waitUntil(caches.open(version).then(cache => cache.addAll(shell))));
 self.addEventListener('activate', event => event.waitUntil(
   caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith('starbond-shell-') && key !== version).map(key => caches.delete(key)))).then(() => self.clients.claim())

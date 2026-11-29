@@ -10,7 +10,7 @@ let locationSource="user entered";
 let database, historicalTime, replaySite;
 const status = message => { $('status').textContent = message; };
 const nameOf = item => item.name || item.id;
-const itemFor = id => catalogue.find(item => item.id === id);
+const itemFor = id => catalogue.find(item => item.id === id) || zoomStars.get(id);
 const stamp = date => date.toISOString().slice(0,16);
 const skyTime = () => live ? new Date() : historicalTime || new Date($('time').value + ':00Z');
 const frame = () => {
@@ -166,8 +166,13 @@ function download(blob,name) {
   anchor.click();
   setTimeout(() => URL.revokeObjectURL(anchor.href),1000);
 }
+function savedStar(record){
+  const star=record.object.star;
+  if(!star || !Number.isInteger(star.hip) || record.object.id!=='HIP '+star.hip || ![star.ra,star.dec,star.pmra,star.pmdec,star.rv,star.mag].every(Number.isFinite))return null;
+  return {...star,id:record.object.id,name:record.object.name,body:undefined,deep:false};
+}
 function revisit(record,historical) {
-  const item = itemFor(record.object.id);
+  const item = itemFor(record.object.id) || savedStar(record);
   if (!item) { status('This catalogue does not contain the saved object. Its identifier is still in your archive.'); return; }
   live = !historical;
   if (historical) {
@@ -199,7 +204,7 @@ function renderFamilyMap(){
   const svg=$('familyMap').querySelector('svg');svg.replaceChildren();
   const ns='http://www.w3.org/2000/svg',groups=new Map();
   for(const record of memories){
-    const item=itemFor(record.object.id);if(!item)continue;
+    const item=itemFor(record.object.id) || savedStar(record);if(!item)continue;
     let ra=item.ra,dec=item.dec;
     if(item.body){const eq=A.EquatorFromVector(A.GeoVector(item.body,new Date(record.observedAt),true));ra=eq.ra;dec=eq.dec;}
     const key=[record.object.id,ra,dec].join('/');if(groups.has(key))continue;groups.set(key,true);
@@ -304,6 +309,7 @@ $('record').onclick = () => {
     object:{id:selected.id,name:nameOf(selected),catalogue:selected.deep?'OpenNGC / Messier':selected.hip?'HYG 4.1 / Hipparcos':'Astronomy Engine 2.1.19'},observedAt:view.date.toISOString(),
     latitude:view.latitude,longitude:view.longitude,altitude:position.altitude,azimuth:position.azimuth,distanceLy:position.distanceLy
   };
+  if(selected.hip && !catalogue.some(item=>item.id===selected.id))snapshot.object.star={...selected};
   $('snapshot').textContent = `${snapshot.object.name} · ${snapshot.observedAt}${live?'':' · selected sky time'}`;
   $('capture').showModal();
 };
@@ -406,7 +412,7 @@ $('locate').onclick = () => {
 };
 $('target').onchange = () => {
   const key = $('target').value.trim().toLowerCase();
-  const [result]=Planning.search(catalogue,key);
+  const [result]=Planning.search([...catalogue,...zoomStars.values()],key);
   if (result) { choose(result); status(''); }
   else status('Object unavailable in this prototype catalogue. Try Vega, Mars or a HIP identifier.');
 };
@@ -425,9 +431,7 @@ setInterval(() => { if (live && !document.hidden && !$('skyView').hidden) draw()
 async function start() {
   const response = await fetch('data/stars.json');
   if (!response.ok) throw Error('Sky catalogue could not load.');
-  catalogue = (await response.json()).map(([hip,name,ra,dec,pmra,pmdec,mag,distanceLy,con,spectrum,rv]) => ({
-    hip,id:'HIP '+hip,name,ra,dec,pmra,pmdec,mag,distanceLy,con,spectrum,rv
-  }));
+  catalogue = (await response.json()).map(decodeStar);
   catalogue.push(...await (await fetch('data/messier.json')).json());
   planetNames.forEach((name,index) => catalogue.push({name,body:A.Body[name],id:'NAIF '+[301,199,299,499,599,699,799,899][index],mag:0}));
   for (const item of catalogue.filter(item => item.name)) {
