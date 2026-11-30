@@ -40,3 +40,17 @@ Keep the verified archive, the independent reader, a copy of these instructions 
 If hosting closes, the reader runs locally with Python 3. A copy of the moon-ar source can also be served on localhost to reconstruct the included catalogue and import the archive into a fresh profile. Browser data belongs to its origin. Export from the original origin before clearing the browser or changing hosts. The reader works with its documented formats independently of that origin. Version 1 to version 2 conversion creates a separate file. Keep and verify both files before migration. New catalogue releases should preserve stored IDs, original labels, source version, UTC and prior measurements. A correction is appended to the record. Removing media or a record affects the local collection; downloaded copies remain under their recipients' control.
 
 Manual transfer is available today. Server-managed accounts, invitation revocation, family roles and inheritance policies remain pending. Long-term readability depends on independent copies, maintained readers, periodic checksum checks, recoverable keys and someone carrying out restore drills.
+
+## Device evidence and outdoor drill
+
+| Platform | Evidence from this development branch | Physical verification |
+| --- | --- | --- |
+| Android phone and tablet browsers | Chromium phone-sized viewport, synthetic camera and orientation, denied or timed-out GPS, touch atlas fallback and offline reload | OUKITEL C3 Android 14, tablet, installed app and embedded-viewer handoff pending |
+| iPhone Safari | Manual atlas and permission controls implemented | Safari and installed home-screen app each pending |
+| iPad | Responsive atlas and family controls implemented | iPad Safari and installed app pending |
+| Chromebook, Windows and Mac | Desktop-width Chromium automation, keyboard search and clean-profile restore on Linux CI | Each operating system, screen reader and physical input pending |
+| Glasses and headsets | No hardware integration verified | No supported model declared |
+
+Open Live camera with the Moon above your horizon. Select Start Moon drift test from the menu. Tap the real Moon once at centre, then at the left, right, top and bottom of the video while moving the phone. Turn away, return and tap the centred Moon. The first tap aligns the marker; subsequent taps measure against the same alignment. Record whether the marker stayed on the visible lunar disc. Download the report before starting another test. Repeat separately in landscape. A lost signal, a lens change or a rotation ends the active run. Reports contain browser and camera configuration, relative tap positions and an angular estimate from the nominal lens model. Attach the phone model and Android/Chrome versions if the browser does not identify them. Reports exclude frames and location coordinates.
+
+The physical overlay and tracking drift still require outdoor measurements. The four JPL fixture results measure the ephemeris only. A browser pass with synthetic inputs verifies projection and control behaviour. It cannot establish the lens field of view or physical compass accuracy.

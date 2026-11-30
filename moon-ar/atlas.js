@@ -73,7 +73,10 @@ function paintSky(ctx,w,h,view){
     const offset=((angles[0]-heading+540)%360+360)%360-180;
     const vertical=angles[1]-elevation;
     const separation=Math.acos(clamp(Math.sin(angles[1]*degree)*Math.sin(tilt)+Math.cos(angles[1]*degree)*Math.cos(tilt)*Math.cos(offset*degree),-1,1))/degree;
-    $('guidance').textContent=(following?'Approximate pointing · ':'Map guide · ')+nameOf(selected)+' · '+number(separation)+'° from centre · '+(offset>=0?'→':'←')+' '+(vertical>=0?'↑':'↓')+(view && angles[1]<0?' · '+nextRise(selected,view):'');
+    const turn=separation<2?'Centred':(separation>90?'Behind you · ':'')+
+      (Math.abs(offset)>2?(offset>=0?'turn right ':'turn left ')+number(Math.abs(offset))+'°':'')+
+      (Math.abs(vertical)>2?(vertical>=0?' · tilt up ':' · tilt down ')+number(Math.abs(vertical))+'°':'');
+    $('guidance').textContent=(following?'Approximate phone pointing · ':'Touch map · ')+nameOf(selected)+' · '+number(separation)+'° from centre · '+turn+(view && angles[1]<0?' · '+nextRise(selected,view):'');
   }
 
 }
@@ -140,7 +143,9 @@ function planner(){
   text('p','Noon to noon · violet = above horizon after astronomical dusk; blue = above horizon in brighter sky. Weather and obstructions excluded.');
   const altitude=(body,date)=>{const eq=A.Equator(body,date,v.observer,true,true);return A.Horizon(date,v.observer,eq.ra,eq.dec).altitude;};
   const times=Array.from({length:48},(_,i)=>new Date(+start+(i+.5)*(end-start)/48));
-  const dark=times.map(t=>altitude('Sun',t)<-18);
+  const solar=times.map(t=>altitude('Sun',t)), dark=solar.map(h=>h<-18);
+  if(solar.every(h=>h>0))text('p','Midnight Sun · daylight throughout this observing date.');
+  else if(solar.every(h=>h<0))text('p','Polar night · Sun below the horizon throughout this observing date.');
   const slot=10*60000,windows=[];
   let open,above=false,dayOnly=true;
   for(let t=+start;t<+end;t+=slot){
@@ -155,7 +160,8 @@ function planner(){
     text('strong',body);
     const bar=text('div','');bar.className='visibilityBar';
     times.forEach((t,i)=>{const block=document.createElement('i');block.style.background=altitude(body,t)<0?'#161b2d':dark[i]?'#bea8ff':'#627fa8';bar.append(block);});
-    text('small','Rise '+fmt(event(body,1))+' · highest '+fmt(A.SearchHourAngle(body,v.observer,0,start).time)+' · peak '+Math.round(A.SearchHourAngle(body,v.observer,0,start).hor.altitude)+'° · set '+fmt(event(body,-1)));
+    const peak=A.SearchHourAngle(body,v.observer,0,start);
+    text('small','Rise '+fmt(event(body,1))+' · highest '+fmt(peak.time)+(peak.time.date<end?' ('+Math.round(peak.hor.altitude)+'°)':'')+' · set '+fmt(event(body,-1)));
   }
 }
 $('zone').value=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';
